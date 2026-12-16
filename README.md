@@ -10,11 +10,41 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" />
-  <img src="https://img.shields.io/badge/App%20Size-~5%20MB-10b981.svg" alt="App Size: ~5 MB" />
+  <a href="https://github.com/bug-origin/clearoffice/releases/latest">
+    <img src="https://img.shields.io/github/v/release/bug-origin/clearoffice?color=10b981&label=Download" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/macOS-Apple%20Notarized-111827.svg" alt="macOS Apple Notarized" />
+  <img src="https://img.shields.io/badge/DMG-~3.9%20MB-0ea5e9.svg" alt="DMG Size: ~3.9 MB" />
   <img src="https://img.shields.io/badge/Coverage-~90%25%20Daily%20Use-2563eb.svg" alt="Daily Use Coverage: ~90%" />
-  <img src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React%2019-f59e0b.svg" alt="Tauri 2 + React 19" />
+  <img src="https://img.shields.io/badge/License-MIT-6366f1.svg" alt="License: MIT" />
 </p>
+
+<p align="center">
+  <a href="https://github.com/bug-origin/clearoffice/releases/latest"><strong>下载最新正式版（macOS Apple Silicon · 已签名公证）</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#界面预览">界面预览</a>
+  &nbsp;·&nbsp;
+  <a href="#高频办公场景覆盖度">功能覆盖度</a>
+  &nbsp;·&nbsp;
+  <a href="#内置-ai-副驾驶">AI 副驾驶</a>
+</p>
+
+---
+
+## 界面预览
+
+| Word 文档 · A4 纸面与 AI 校对 | Excel 表格 · 虚拟网格与动态公式 |
+| :---: | :---: |
+| ![ClearOffice Word](./docs/screenshots/word.png) | ![ClearOffice Excel](./docs/screenshots/excel.png) |
+| **PPT 演示 · 16:9 舞台与 AI 排版** | **偏好设置 · 石材外观与 GitHub Releases 应用内更新** |
+| ![ClearOffice PPT](./docs/screenshots/slides.png) | ![ClearOffice Settings](./docs/screenshots/settings.png) |
+
+---
+
+## 下载与安装
+
+- **macOS（Apple Silicon）**：前往 [GitHub Releases 最新版本](https://github.com/bug-origin/clearoffice/releases/latest) 下载 `ClearOffice_*_aarch64.dmg`（仅 **~3.9 MB**，已通过 Apple Developer ID 签名与 Apple 公证），拖入「应用程序」即可直接打开。后续新版本支持在 **「偏好设置 → 通用 → 软件更新」** 中自动检测、校验签名并一键应用内升级。
+- **macOS Intel / Windows / Linux**：可克隆源码后运行 `pnpm install && pnpm tauri:build` 构建对应平台原生安装包。
 
 ---
 
@@ -52,9 +82,9 @@ ClearOffice 坚持**「高频场景做透，低频重度场景果断舍弃」**�
 
 ---
 
-## 真正好用的内置 AI 副驾驶（`⌘⇧A`）
+## 内置 AI 副驾驶
 
-ClearOffice 的 AI 不只是聊两句给建议，而是**读懂整份文档/全表数据/整套幻灯片后，直接输出可检查、一键执行、且支持 `⌘Z` 撤销的多步操作方案**：
+按下 `⌘⇧A` 随时呼出。ClearOffice 的 AI 不只是聊两句给建议，而是**读懂整份文档/全表数据/整套幻灯片后，直接输出可检查、一键执行、且支持 `⌘Z` 撤销的多步操作方案**：
 
 - **Word 智能写作与校对**
   - 自动携带文档大纲、表格结构与划选文本；
