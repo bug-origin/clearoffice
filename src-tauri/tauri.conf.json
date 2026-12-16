@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ClearOffice",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "org.clearoffice.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -19,6 +19,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
+    "macOS": {
+      "hardenedRuntime": true
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -58,5 +62,13 @@
         "role": "Editor"
       }
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA0OTA1MEM3RTBDOTEwMkEKUldRcUVNbmd4MUNRQkkralNNSHkxUXF4Q25PR3NnMjNUTUZIVitkZWlEQzZzWjh5b09zYytodEIK",
+      "endpoints": [
+        "https://github.com/bug-origin/clearoffice/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

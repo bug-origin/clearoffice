@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@mason-ui/react/button";
 import { Surface } from "@mason-ui/react/surface";
 import { Checkbox } from "@mason-ui/react/controls";
 import { RailNav, SegmentedControl } from "@mason-ui/react/navigation";
-import { Badge, Kbd } from "@mason-ui/react/feedback";
+import { Badge, Kbd, ProgressBar } from "@mason-ui/react/feedback";
 import { masonEaseOut } from "@mason-ui/react/motion";
-import { BookOpen, CheckCircle2, FileCheck2, FolderCheck, FolderInput, Keyboard, Monitor, Moon, RefreshCw, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
+import { BookOpen, CheckCircle2, Download, FileCheck2, FolderCheck, FolderInput, Keyboard, Monitor, Moon, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
 import type { AppSettings, SettingsSection, SystemSetupStatus, ThemeMode } from "@/types/app";
 import { closeCurrentWindow, getSystemSetupStatus, installToApplications, onSettingsNavigate, openOnboardingWindow, revealInApplications, setDefaultFileHandlers } from "@/bridge/tauri";
+import { APP_FALLBACK_VERSION, createUpdaterController, formatBytes, type AppUpdateState, type UpdaterController } from "@/bridge/updater";
 import { AiEngineCard } from "./AiEngineCard";
 import { ClearOfficeLogo } from "./ClearOfficeLogo";
 import { FILE_ASSOC_META } from "./EditorChrome";
@@ -45,6 +46,21 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
   const [busy, setBusy] = useState(false);
   const [selectedExts, setSelectedExts] = useState<string[]>(["docx", "xlsx", "pptx", "csv"]);
   const [sysFeedback, setSysFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [updateState, setUpdateState] = useState<AppUpdateState>({
+    status: "idle",
+    currentVersion: APP_FALLBACK_VERSION,
+    downloadedBytes: 0,
+    totalBytes: null,
+    percent: null,
+  });
+  const updaterRef = useRef<UpdaterController | null>(null);
+
+  useEffect(() => {
+    const ctrl = createUpdaterController(setUpdateState);
+    updaterRef.current = ctrl;
+    void ctrl.checkUpdate({ silent: true });
+    return () => { ctrl.dispose(); updaterRef.current = null; };
+  }, []);
 
   const refreshSystem = useCallback(async () => {
     setLoadingSys(true);
@@ -85,7 +101,7 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
             <ClearOfficeLogo className="w-8 h-8 shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.22)] pointer-events-none" />
             <div className="pointer-events-none">
               <div className="text-[14px] font-bold tracking-tight text-mason-ink leading-tight">ClearOffice</div>
-              <div className="text-[10.5px] font-mason-mono text-mason-muted">v{sysStatus?.version ?? "0.1.0"}</div>
+              <div className="text-[10.5px] font-mason-mono text-mason-muted">v{sysStatus?.version ?? updateState.currentVersion}</div>
             </div>
           </div>
 
@@ -99,9 +115,12 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
               id,
               label: title,
               icon: <Icon className="w-3.5 h-3.5" />,
-              badge: id === "associations" && sysStatus && !sysStatus.handlers.some((h) => h.isDefault) ? (
-                <span className="w-1.5 h-1.5 rounded-full bg-mason-amber" />
-              ) : undefined,
+              badge:
+                id === "general" && updateState.status === "available" ? (
+                  <span className="w-1.5 h-1.5 rounded-full bg-mason-emerald" />
+                ) : id === "associations" && sysStatus && !sysStatus.handlers.some((h) => h.isDefault) ? (
+                  <span className="w-1.5 h-1.5 rounded-full bg-mason-amber" />
+                ) : undefined,
             }))}
           />
         </div>
@@ -163,6 +182,83 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                     <Button variant="secondary" size="sm" onPress={revealInApplications}>在访达中显示</Button>
                   ) : (
                     <Button variant="primary" size="sm" isPending={busy} onPress={() => runSys(installToApplications, "已安装到 /Applications/ClearOffice.app")}>一键安装</Button>
+                  )}
+                </Surface>
+
+                <Surface variant="plate" radius="lg" padding="md" className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-mason-md mason-carved flex items-center justify-center shrink-0 ${updateState.status === "available" || updateState.status === "ready" ? "text-mason-emerald" : "text-mason-ink"}`}>
+                        <Download className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13px] font-semibold text-mason-ink">软件更新</span>
+                          <Badge tone="stone" mono>v{sysStatus?.version ?? updateState.currentVersion}</Badge>
+                          {updateState.status === "available" && updateState.version && (
+                            <Badge tone="emerald" mono>新版本 v{updateState.version}</Badge>
+                          )}
+                        </div>
+                        <div className="text-[11.5px] text-mason-muted mt-0.5 truncate">
+                          {updateState.status === "checking" && "正在连接 GitHub Releases 检测更新…"}
+                          {updateState.status === "up-to-date" && "当前已是最新版本（GitHub Releases 自动通道）"}
+                          {updateState.status === "idle" && "通过 GitHub Releases 自动校验签名并支持应用内更新"}
+                          {updateState.status === "available" && `发现可用版本 v${updateState.version}${updateState.date ? ` · ${updateState.date}` : ""}`}
+                          {updateState.status === "downloading" && (
+                            updateState.totalBytes
+                              ? `正在下载更新包：${formatBytes(updateState.downloadedBytes)} / ${formatBytes(updateState.totalBytes)}`
+                              : `正在下载更新包：${formatBytes(updateState.downloadedBytes)}`
+                          )}
+                          {updateState.status === "installing" && "下载完成，正在校验签名并替换应用…"}
+                          {updateState.status === "ready" && "更新已安装完成，重启应用后生效"}
+                          {updateState.status === "error" && (
+                            <span className="text-mason-amber">{updateState.error}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {updateState.status === "available" && (
+                        <Button variant="primary" size="sm" onPress={() => updaterRef.current?.installUpdate()}>
+                          <Download className="w-3.5 h-3.5" />
+                          立即更新
+                        </Button>
+                      )}
+                      {updateState.status === "ready" && (
+                        <Button variant="primary" size="sm" onPress={() => updaterRef.current?.relaunchApp()}>
+                          <RotateCw className="w-3.5 h-3.5" />
+                          立即重启
+                        </Button>
+                      )}
+                      {updateState.status !== "downloading" && updateState.status !== "installing" && updateState.status !== "ready" && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          isDisabled={updateState.status === "checking"}
+                          onPress={() => updaterRef.current?.checkUpdate({ silent: false })}
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${updateState.status === "checking" ? "animate-spin" : ""}`} />
+                          {updateState.status === "error" ? "重试" : "检查更新"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {(updateState.status === "downloading" || updateState.status === "installing") && (
+                    <ProgressBar
+                      size="sm"
+                      tone="emerald"
+                      value={updateState.percent ?? 0}
+                      isIndeterminate={updateState.status === "installing" || updateState.percent === null}
+                      showValue={updateState.status === "downloading" && updateState.percent !== null}
+                    />
+                  )}
+
+                  {updateState.status === "available" && updateState.notes && (
+                    <div className="rounded-mason-md mason-carved px-3 py-2 text-[11.5px] leading-relaxed text-mason-body whitespace-pre-line max-h-28 overflow-y-auto">
+                      {updateState.notes}
+                    </div>
                   )}
                 </Surface>
 
@@ -241,7 +337,7 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                 </Surface>
                 <Surface variant="plate" radius="lg" padding="md" className="flex items-center justify-between text-[12px] text-mason-muted">
                   <span>ClearOffice · 开源轻量办公套件（MIT）· Mason UI</span>
-                  <Badge tone="stone" mono>v{sysStatus?.version ?? "0.1.0"}</Badge>
+                  <Badge tone="stone" mono>v{sysStatus?.version ?? updateState.currentVersion}</Badge>
                 </Surface>
               </>
             )}

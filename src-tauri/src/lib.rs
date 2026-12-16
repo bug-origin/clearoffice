@@ -178,9 +178,15 @@ async fn write_deck(app: AppHandle, path: String, deck: LiteDeck) -> Result<(), 
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_process::init());
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    let app = builder
         .manage(WindowRegistry::new())
         .manage(AiStreamRegistry::new())
         .invoke_handler(tauri::generate_handler![

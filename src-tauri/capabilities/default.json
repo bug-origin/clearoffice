@@ -15,6 +15,8 @@
     "core:window:allow-is-fullscreen",
     "core:event:default",
     "dialog:default",
-    "fs:default"
+    "fs:default",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

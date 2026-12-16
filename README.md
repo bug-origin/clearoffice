@@ -35,7 +35,7 @@
 | 安装包体积 | 2 GB – 4 GB+ | **~5 MB** |
 | 授权费用 | 按年付费订阅 / 广告会员 | **MIT 完全开源免费** |
 | 启动与多文档 | 较慢、内存占用高 | **Rust 原生秒开、单客户端多独立窗口** |
-| 系统集成 | 绑定全家桶更新器 | **一键设为 `.docx` / `.xlsx` / `.pptx` / `.csv` / `.md` 默认打开方式** |
+| 系统集成 | 绑定全家桶更新器 | **一键设为 `.docx` / `.xlsx` / `.pptx` / `.csv` / `.md` 默认打开方式 + GitHub Releases 应用内静默签名更新** |
 | AI 能力 | 需额外付费订阅，模型封闭 | **免费自选本地模型 / 本机 CLI Agent / 自带 API Key，结果一键落盘可撤销** |
 
 ---
@@ -106,6 +106,11 @@ cd src-tauri && cargo test
 
 # 构建生产安装包（macOS .app / .dmg，Windows .msi / .exe，Linux .AppImage / .deb）
 pnpm tauri:build
+
+# 或构建带 Apple 签名公证与 Tauri 应用内更新清单（latest.json）的 macOS 发布包
+APPLE_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+APPLE_NOTARY_PROFILE="your-notary-profile" \
+./scripts/release.sh
 ```
 
 ## 开源协议

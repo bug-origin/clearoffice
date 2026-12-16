@@ -1,7 +1,7 @@
 [package]
 name = "clearoffice"
-version = "0.1.0"
-description = "Ultra-lightweight open-source Word & Excel suite with BYOK AI"
+version = "0.2.0"
+description = "Ultra-lightweight (~5 MB) open-source Word, Excel & PowerPoint suite with built-in AI Copilot"
 authors = ["ClearOffice Contributors"]
 license = "MIT"
 edition = "2021"
@@ -17,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
+tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zip = { version = "2", default-features = false, features = ["deflate"] }
@@ -25,6 +26,9 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "str
 futures-util = "0.3"
 tokio = { version = "1", features = ["rt", "sync", "time", "process", "io-util"] }
 urlencoding = "2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
 
 [profile.release]
 panic = "abort"

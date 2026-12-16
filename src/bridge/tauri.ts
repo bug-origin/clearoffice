@@ -238,7 +238,7 @@ export async function fetchRemoteModels(baseUrl: string, apiKey: string): Promis
 
 const MOCK_SYSTEM_STATUS: SystemSetupStatus = {
   platform: "macos", isInApplications: true, applicationsInstalled: true,
-  currentAppPath: "/Applications/ClearOffice.app", version: "0.1.0",
+  currentAppPath: "/Applications/ClearOffice.app", version: "0.2.0",
   handlers: [
     { ext: "docx", uti: "org.openxmlformats.wordprocessingml.document", label: "Word 文档", isDefault: true, currentAppName: "ClearOffice" },
     { ext: "xlsx", uti: "org.openxmlformats.spreadsheetml.sheet", label: "Excel 表格", isDefault: true, currentAppName: "ClearOffice" },

@@ -1,16 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Button, IconButton } from "@mason-ui/react/button";
 import { Surface } from "@mason-ui/react/surface";
 import { RailNav } from "@mason-ui/react/navigation";
 import { Badge, StatusBeacon } from "@mason-ui/react/feedback";
 import { masonEaseOut } from "@mason-ui/react/motion";
-import { BookOpen, FileSpreadsheet, FileText, FolderOpen, Layers, Moon, Presentation, Settings2, Sparkles, Sun, Trash2 } from "lucide-react";
+import { BookOpen, Download, FileSpreadsheet, FileText, FolderOpen, Layers, Moon, Presentation, Settings2, Sparkles, Sun, Trash2 } from "lucide-react";
 import { ClearOfficeLogo } from "./ClearOfficeLogo";
 import { openPickedDocument } from "./EditorChrome";
 import type { AppSettings, DocKind, SettingsSection } from "@/types/app";
 import { formatActiveAiSummary } from "@/types/ai";
-import { openDocumentWindow } from "@/bridge/tauri";
+import { isTauri, openDocumentWindow } from "@/bridge/tauri";
+import { createUpdaterController } from "@/bridge/updater";
 
 interface LauncherViewProps {
   settings: AppSettings;
@@ -40,8 +41,18 @@ const fmtRel = (ts: number) => {
 
 export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, onOpenOnboarding, onRemoveRecent }: LauncherViewProps) {
   const [filter, setFilter] = useState<"all" | DocKind>("all");
+  const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const aiSummary = formatActiveAiSummary(settings.ai);
   const recent = settings.recentFiles.filter((f) => filter === "all" || f.kind === filter);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const ctrl = createUpdaterController((s) => {
+      if (s.status === "available" && s.version) setAvailableVersion(s.version);
+    });
+    const timer = window.setTimeout(() => { void ctrl.checkUpdate({ silent: true }); }, 2500);
+    return () => { window.clearTimeout(timer); ctrl.dispose(); };
+  }, []);
 
   return (
     <div className="h-screen w-screen flex bg-mason-canvas text-mason-ink overflow-hidden select-none">
@@ -67,6 +78,19 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
         </div>
 
         <div className="space-y-2 pt-3 pb-1 border-t border-mason-divider shrink-0">
+          {availableVersion && (
+            <button
+              type="button"
+              onClick={() => onOpenSettings("general")}
+              className="w-full h-8 px-2.5 rounded-mason-sm mason-carved flex items-center justify-between gap-2 text-[11.5px] text-mason-emerald hover:brightness-105 transition-all cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate font-medium">新版本 v{availableVersion}</span>
+              </span>
+              <StatusBeacon status="online" pulse className="shrink-0" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onOpenSettings("ai")}
