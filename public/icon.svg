@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Continuous flat-sided Apple macOS squircle (464x464 centered in 512x512) -->
+    <clipPath id="squircle-clip">
+      <path d="M 156 24 L 356 24 C 439 24, 488 73, 488 156 L 488 356 C 488 439, 439 488, 356 488 L 156 488 C 73 488, 24 439, 24 356 L 24 156 C 24 73, 73 24, 156 24 Z" />
+    </clipPath>
+
+    <!-- Unified outer silhouette of the architectural folded-sheet "L" mark -->
+    <clipPath id="origami-clip">
+      <path d="
+        M 248 122
+        Q 256 114 256 126
+        L 256 232
+        L 358 282
+        Q 368 287 360 295
+        L 264 382
+        Q 256 389 248 382
+        L 158 308
+        Q 150 301 149 291
+        L 142 224
+        Q 141 214 149 207
+        Z
+      " />
+    </clipPath>
+
+    <!-- Honed Volcanic Basalt monolith -->
+    <linearGradient id="bg-grad" x1="12%" y1="4%" x2="88%" y2="96%">
+      <stop offset="0%" stop-color="#353841" />
+      <stop offset="32%" stop-color="#26282F" />
+      <stop offset="72%" stop-color="#1B1D22" />
+      <stop offset="100%" stop-color="#121418" />
+    </linearGradient>
+
+    <!-- Subtle studio overhead stone sheen -->
+    <radialGradient id="top-sheen" cx="34%" cy="10%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.13" />
+      <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0.025" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Machined chamfer rim highlight -->
+    <linearGradient id="rim-highlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="16%" stop-color="#FFFFFF" stop-opacity="0.11" />
+      <stop offset="82%" stop-color="#FFFFFF" stop-opacity="0.03" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.42" />
+    </linearGradient>
+
+    <!-- Crisp edge anchor stroke -->
+    <linearGradient id="rim-outer" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.62" />
+    </linearGradient>
+
+    <!-- Honed Limestone right folded flap -->
+    <linearGradient id="right-flap-grad" x1="256" y1="305" x2="358" y2="292" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C9C5BB" />
+      <stop offset="34%" stop-color="#DDD9D0" />
+      <stop offset="78%" stop-color="#EAE7E0" />
+      <stop offset="100%" stop-color="#F2F0EA" />
+    </linearGradient>
+
+    <!-- Architectural inner fold crease bevel -->
+    <linearGradient id="crease-facet-grad" x1="256" y1="295" x2="292" y2="305" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9E9A90" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#CFCBC2" stop-opacity="0.28" />
+    </linearGradient>
+
+    <!-- Warm Honed Porcelain left upright wing -->
+    <linearGradient id="left-wing-grad" x1="150" y1="140" x2="256" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF9F6" />
+      <stop offset="68%" stop-color="#F1EFE9" />
+      <stop offset="100%" stop-color="#E4E1D8" />
+    </linearGradient>
+
+    <!-- Grounded obsidian shadow -->
+    <filter id="mark-shadow" x="-25%" y="-20%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.52" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Tile -->
+  <g clip-path="url(#squircle-clip)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#bg-grad)" />
+    <rect x="24" y="24" width="464" height="464" fill="url(#top-sheen)" />
+
+    <path
+      d="M 157 26.5 L 355 26.5 C 437 26.5, 485.5 75, 485.5 157 L 485.5 355 C 485.5 437, 437 485.5, 355 485.5 L 157 485.5 C 75 485.5, 26.5 437, 26.5 355 L 26.5 157 C 26.5 75, 75 26.5, 157 26.5 Z"
+      fill="none"
+      stroke="url(#rim-highlight)"
+      stroke-width="4.5"
+    />
+    <path
+      d="M 156 24.75 L 356 24.75 C 438.4 24.75, 487.25 73.6, 487.25 156 L 487.25 356 C 487.25 438.4, 438.4 487.25, 356 487.25 L 156 487.25 C 73.6 487.25, 24.75 438.4, 24.75 356 L 24.75 156 C 24.75 73.6, 73.6 24.75, 156 24.75 Z"
+      fill="none"
+      stroke="url(#rim-outer)"
+      stroke-width="1.5"
+    />
+  </g>
+
+  <!-- Honed Limestone Folded-Sheet "L" Mark -->
+  <g filter="url(#mark-shadow)">
+    <g clip-path="url(#origami-clip)">
+      <rect x="255" y="220" width="130" height="180" fill="url(#right-flap-grad)" />
+      <polygon points="256,232 292,249 256,390" fill="url(#crease-facet-grad)" />
+      <rect x="130" y="100" width="126.5" height="300" fill="url(#left-wing-grad)" />
+    </g>
+  </g>
+</svg>

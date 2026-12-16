@@ -1,0 +1,332 @@
+@import "@mason-ui/react/tailwind-core.css";
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--mason-canvas);
+  --color-panel: var(--mason-sheet);
+  --color-paper: var(--surface-paper);
+  --color-ink: var(--mason-ink);
+  --color-ink-muted: var(--mason-muted);
+  --color-line: var(--mason-border);
+  --color-word: var(--accent-word);
+  --color-sheet: var(--accent-sheet);
+  --color-slides: var(--accent-slides);
+  --color-ai: var(--accent-ai);
+}
+
+:root,
+[data-mason-theme="light"] {
+  --surface-canvas: var(--mason-canvas);
+  --surface-panel: var(--mason-sheet);
+  --surface-elevated: var(--mason-sheet);
+  --surface-subtle: var(--mason-well);
+  --surface-paper: #ffffff;
+  --ink-primary: var(--mason-ink);
+  --ink-secondary: var(--mason-body);
+  --ink-muted: var(--mason-muted);
+  --border-subtle: var(--mason-border);
+  --border-strong: var(--mason-border-strong);
+
+  --accent-word: var(--mason-blue, #2563eb);
+  --accent-word-soft: var(--mason-blue-bg, rgba(37, 99, 235, 0.1));
+  --accent-sheet: var(--mason-emerald, #059669);
+  --accent-sheet-soft: var(--mason-emerald-bg, rgba(5, 150, 105, 0.1));
+  --accent-slides: var(--mason-amber, #d97706);
+  --accent-slides-soft: var(--mason-amber-bg, rgba(217, 119, 6, 0.1));
+  --accent-ai: var(--mason-lavender, #6d28d9);
+  --accent-ai-soft: var(--mason-lavender-bg, rgba(109, 40, 217, 0.1));
+
+  --ease-out: var(--mason-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  --ease-drawer: var(--mason-ease-panel, cubic-bezier(0.32, 0.72, 0, 1));
+
+  --font-sans: var(--mason-font-sans);
+  --font-mono: var(--mason-font-mono);
+}
+
+.dark,
+[data-mason-theme="dark"] {
+  --surface-paper: #1c1e24;
+  --accent-word: var(--mason-blue, #60a5fa);
+  --accent-word-soft: var(--mason-blue-bg, rgba(96, 165, 250, 0.14));
+  --accent-sheet: var(--mason-emerald, #34d399);
+  --accent-sheet-soft: var(--mason-emerald-bg, rgba(52, 211, 153, 0.14));
+  --accent-slides: var(--mason-amber, #f59e0b);
+  --accent-slides-soft: var(--mason-amber-bg, rgba(245, 158, 11, 0.14));
+  --accent-ai: var(--mason-lavender, #a78bfa);
+  --accent-ai-soft: var(--mason-lavender-bg, rgba(167, 139, 250, 0.14));
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--mason-font-sans);
+  background-color: var(--mason-canvas);
+  color: var(--mason-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeSpeed;
+  overscroll-behavior: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* CSS layout/paint containment for zero-reflow chrome */
+.lite-chrome {
+  contain: layout style;
+}
+
+/* Mason translucent architectural stone overlay inspector */
+.lite-glass-panel {
+  background-color: color-mix(in srgb, var(--mason-sheet) 92%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  will-change: transform, opacity;
+  contain: layout style;
+}
+
+/* Thin native overlay scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 136, 150, 0.25);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 136, 150, 0.45);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Compact auxiliary icon button harmonized with Mason stone surfaces */
+.lite-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--mason-radius-sm, 8px) - 2px);
+  color: var(--mason-body);
+  transition: background-color 110ms ease, color 110ms ease, box-shadow 120ms ease, transform 90ms var(--ease-out);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lite-icon-btn:hover:not(:disabled) {
+    background-color: var(--mason-hover-bg);
+    color: var(--mason-ink);
+  }
+}
+
+.lite-icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.lite-icon-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+/* Word Editor Content Typography */
+.lite-word-surface {
+  outline: none;
+  color: var(--mason-ink);
+  font-size: 15px;
+  line-height: 1.78;
+  word-break: break-word;
+  caret-color: var(--mason-caret, var(--accent-word));
+  contain: style;
+}
+
+.lite-word-surface h1 {
+  font-size: 1.85em;
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+  margin: 0.9em 0 0.45em;
+}
+
+.lite-word-surface h1:first-child {
+  margin-top: 0;
+}
+
+.lite-word-surface h2 {
+  font-size: 1.42em;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 1.1em 0 0.4em;
+}
+
+.lite-word-surface h3 {
+  font-size: 1.18em;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0.95em 0 0.35em;
+}
+
+.lite-word-surface h4 {
+  font-size: 1.02em;
+  font-weight: 600;
+  margin: 0.8em 0 0.3em;
+}
+
+.lite-word-surface p {
+  margin: 0.45em 0;
+  min-height: 1.5em;
+}
+
+.lite-word-surface ul {
+  list-style-type: disc;
+  padding-left: 1.55em;
+  margin: 0.5em 0;
+}
+
+.lite-word-surface ol {
+  list-style-type: decimal;
+  padding-left: 1.55em;
+  margin: 0.5em 0;
+}
+
+.lite-word-surface li {
+  margin: 0.25em 0;
+}
+
+.lite-word-surface blockquote {
+  border-left: 3px solid var(--mason-border-strong);
+  padding: 0.3em 0 0.3em 1em;
+  margin: 0.8em 0;
+  color: var(--mason-body);
+  background: var(--mason-well-soft);
+  border-radius: 0 8px 8px 0;
+}
+
+.lite-word-surface pre {
+  font-family: var(--mason-font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--mason-well);
+  border: 1px solid var(--mason-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  margin: 0.8em 0;
+}
+
+.lite-word-surface code {
+  font-family: var(--mason-font-mono);
+  font-size: 0.88em;
+  background: var(--mason-well);
+  padding: 0.12em 0.36em;
+  border-radius: 4px;
+}
+
+.lite-word-surface pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.lite-word-surface hr {
+  border: none;
+  border-top: 1px solid var(--mason-border);
+  margin: 1.4em 0;
+}
+
+.lite-word-surface a {
+  color: var(--mason-link, var(--accent-word));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lite-word-surface table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 14px;
+}
+
+.lite-word-surface th,
+.lite-word-surface td {
+  border: 1px solid var(--mason-border-strong);
+  padding: 8px 12px;
+  text-align: left;
+  min-width: 72px;
+  vertical-align: top;
+}
+
+.lite-word-surface tr:first-child td,
+.lite-word-surface th {
+  background-color: var(--mason-well);
+  font-weight: 600;
+}
+
+.lite-word-surface img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 0.75em 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+  body,
+  html,
+  #root {
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-slides {
+    display: block !important;
+  }
+  .print-slide-page {
+    page-break-after: always;
+    break-after: page;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .print-slide-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .lite-print-paper {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
