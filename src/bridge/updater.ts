@@ -3,7 +3,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { isTauri } from "./tauri";
 
-export const APP_FALLBACK_VERSION = "0.2.0";
+export const APP_FALLBACK_VERSION = "0.2.1";
 export const RELEASES_URL = "https://github.com/bug-origin/clearoffice/releases";
 
 export type UpdateStatus =
