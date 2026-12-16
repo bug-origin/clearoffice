@@ -42,3 +42,12 @@ export interface SystemSetupStatus {
   version: string;
   handlers: FileHandlerStatus[];
 }
+
+export interface ConvertResult {
+  inputPath: string;
+  outputPath: string;
+  sourceExt: string;
+  targetExt: string;
+  outputBytes: number;
+  elapsedMs: number;
+}

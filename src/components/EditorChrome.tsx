@@ -4,6 +4,7 @@ import { Popover } from "@mason-ui/react/overlays";
 import { Toolbar, ToolbarButton, ToolbarGroup } from "@mason-ui/react/toolbar";
 import {
   FileCode2,
+  FileOutput,
   FilePlus2,
   FileSpreadsheet,
   FileText,
@@ -23,6 +24,7 @@ import {
   pickOpenFile,
   setWindowTitle,
 } from "@/bridge/tauri";
+import { CONVERT_FORMAT_META, getEditorExportFormats, type ConvertFormatId } from "@/utils/convert";
 import { useI18n, type MessageKey } from "@/i18n";
 
 export const FILE_ASSOC_META: ReadonlyArray<{ ext: string; titleKey: MessageKey; tint: string; icon: typeof FileText }> = [
@@ -92,9 +94,11 @@ export function EditorHeader({
   dirty,
   toast,
   saving,
+  exporting = false,
   showAi,
   onToggleAi,
   onSave,
+  onExport,
   onOpenFile,
   onPrint,
   onOpenSettings,
@@ -106,9 +110,11 @@ export function EditorHeader({
   dirty: boolean;
   toast: string | null;
   saving: boolean;
+  exporting?: boolean;
   showAi: boolean;
   onToggleAi: () => void;
   onSave: () => void;
+  onExport?: (format: ConvertFormatId) => void | Promise<void>;
   onOpenFile: () => void;
   onPrint?: () => void;
   onOpenSettings: () => void;
@@ -116,6 +122,7 @@ export function EditorHeader({
 }) {
   const { t } = useI18n();
   const { Icon, cls, dot } = KIND_ICON[kind];
+  const exportFormats = getEditorExportFormats(kind);
   return (
     <header className="no-print lite-chrome h-11 px-3 border-b border-line bg-panel flex items-center justify-between gap-2 shrink-0">
       <div className="flex items-center gap-1.5 min-w-0">
@@ -159,6 +166,49 @@ export function EditorHeader({
           )}
         </ToolbarGroup>
         {extraActions}
+        {onExport && (
+          <Popover
+            placement="bottom end"
+            offset={6}
+            ariaLabel={t("convert.exportTitle")}
+            dialogClassName="p-1.5 min-w-[204px]"
+            trigger={
+              <Button size="sm" variant="secondary" isDisabled={exporting} className="h-7 px-2.5 text-[12px] gap-1">
+                <FileOutput className="w-3.5 h-3.5" />
+                {exporting ? t("convert.exporting") : t("convert.exportBtn")}
+              </Button>
+            }
+          >
+            {({ close }) => (
+              <div className="space-y-0.5">
+                <div className="px-2 py-1 text-[10.5px] font-medium text-mason-muted select-none">
+                  {t("convert.exportTitle")}
+                </div>
+                {exportFormats.map((fmt) => {
+                  const meta = CONVERT_FORMAT_META[fmt];
+                  return (
+                    <button
+                      key={fmt}
+                      type="button"
+                      onClick={() => {
+                        close();
+                        void onExport(fmt);
+                      }}
+                      className="w-full px-2 py-1.5 rounded-mason-sm hover:bg-mason-hover flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                    >
+                      <span className="text-[12px] text-mason-ink font-medium">
+                        {t(`convert.fmt.${fmt}` as MessageKey)}
+                      </span>
+                      <span className={`font-mason-mono text-[10.5px] font-semibold ${meta.tint}`}>
+                        .{meta.ext}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Popover>
+        )}
         <Button size="sm" variant="secondary" isDisabled={saving} onPress={onSave} className="h-7 px-2.5 text-[12px] gap-1">
           <Save className="w-3.5 h-3.5" />
           {t("common.save")}

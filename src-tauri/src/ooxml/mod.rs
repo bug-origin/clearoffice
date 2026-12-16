@@ -1,4 +1,6 @@
+pub mod convert;
 pub mod docx;
+pub mod pdf;
 pub mod pptx;
 pub mod xlsx;
 
@@ -238,26 +240,34 @@ pub fn attr_val_ns(e: &BytesStart<'_>, target: &[u8]) -> Option<String> {
     None
 }
 
-/// Fast byte-slice chunked XML escaping directly into an existing output buffer (zero temp allocations).
+/// Fast XML 1.0 escaping directly into an existing output buffer, stripping XML-illegal control characters.
 pub fn write_xml_escaped(out: &mut String, input: &str) {
-    let bytes = input.as_bytes();
     let mut last = 0usize;
-    for (i, &b) in bytes.iter().enumerate() {
-        let esc = match b {
-            b'&' => "&amp;",
-            b'<' => "&lt;",
-            b'>' => "&gt;",
-            b'"' => "&quot;",
-            b'\'' => "&apos;",
-            _ => continue,
+    for (i, ch) in input.char_indices() {
+        let esc = match ch {
+            '&' => Some("&amp;"),
+            '<' => Some("&lt;"),
+            '>' => Some("&gt;"),
+            '"' => Some("&quot;"),
+            '\'' => Some("&apos;"),
+            // Strip XML 1.0 illegal control characters & non-characters (keeps \t, \n, \r)
+            c if (c < '\u{20}' && c != '\t' && c != '\n' && c != '\r')
+                || c == '\u{FFFE}'
+                || c == '\u{FFFF}' =>
+            {
+                Some("")
+            }
+            _ => None,
         };
-        if last < i {
-            out.push_str(&input[last..i]);
+        if let Some(replacement) = esc {
+            if last < i {
+                out.push_str(&input[last..i]);
+            }
+            out.push_str(replacement);
+            last = i + ch.len_utf8();
         }
-        out.push_str(esc);
-        last = i + 1;
     }
-    if last < bytes.len() {
+    if last < input.len() {
         out.push_str(&input[last..]);
     }
 }

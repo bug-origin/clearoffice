@@ -9,7 +9,8 @@ import { Toolbar, ToolbarButton, ToolbarGroup } from "@mason-ui/react/toolbar";
 import { AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowUpZA, BarChart3, Bold, Calculator, ChevronDown, ChevronUp, Combine, Filter, Italic, PaintBucket, Palette, PanelTop, Percent, Plus, Redo2, Rows3, Search, Trash2, Undo2, X } from "lucide-react";
 import type { AppSettings } from "@/types/app";
 import type { CellData, CellStyle, LiteWorkbook, NumberFormat, SheetSelectionInfo } from "@/types/sheet";
-import { pickSaveFile, readWorkbook, registerWindowFilePath, writeWorkbook } from "@/bridge/tauri";
+import { exportWorkbook, pickExportFile, pickSaveFile, readWorkbook, registerWindowFilePath, writeWorkbook } from "@/bridge/tauri";
+import type { ConvertFormatId } from "@/utils/convert";
 import { ColorSwatchPopover, EditorHeader, openPickedDocument, useDocWindowTitle, useToast } from "@/components/EditorChrome";
 import { CanvasGrid, type CanvasGridHandle } from "./CanvasGrid";
 import { QuickChartModal, type ChartSeriesData } from "./QuickChartModal";
@@ -62,6 +63,7 @@ export function SheetEditorWindow({ initialPath, settings, isDark, onOpenSetting
   const [version, setVersion] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [loading, setLoading] = useState(Boolean(initialPath));
   const [toast, showToast] = useToast();
   const [showAi, setShowAi] = useState(false);
@@ -319,6 +321,48 @@ export function SheetEditorWindow({ initialPath, settings, isDark, onOpenSetting
     finally { setSaving(false); }
   }, [filePath, sheetIndex, showToast, title, t]);
 
+  const handleExport = useCallback(async (format: ConvertFormatId) => {
+    const outPath = await pickExportFile(title || t("common.untitledSheet"), format);
+    if (!outPath) return;
+    setExporting(true);
+    try {
+      const base = workbookRef.current;
+      base.title = title || t("common.untitledSheet");
+      base.activeSheetIndex = sheetIndex;
+      const payload: LiteWorkbook =
+        format === "xlsx"
+          ? base
+          : {
+              ...base,
+              sheets: base.sheets.map((s, sIdx) => {
+                const cells: Record<string, CellData> = {};
+                const useFormatted = format === "pdf" || format === "html" || format === "md" || format === "docx";
+                for (const [k, cd] of Object.entries(s.cells)) {
+                  if (cd.raw.startsWith("=")) {
+                    const [r, c] = k.split(",").map(Number);
+                    const val = useFormatted
+                      ? evaluatorRef.current.getDisplayValue(sIdx, r, c).text
+                      : String(evaluatorRef.current.evaluateCell(sIdx, r, c).value ?? "");
+                    cells[k] = { ...cd, raw: val };
+                  } else if (useFormatted && cd.style?.format && cd.style.format !== "general") {
+                    const [r, c] = k.split(",").map(Number);
+                    cells[k] = { ...cd, raw: evaluatorRef.current.getDisplayValue(sIdx, r, c).text };
+                  } else {
+                    cells[k] = cd;
+                  }
+                }
+                return { ...s, cells };
+              }),
+            };
+      await exportWorkbook(payload, outPath);
+      showToast(t("convert.exported", { ext: format }));
+    } catch (e) {
+      showToast(t("convert.exportFailed", { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setExporting(false);
+    }
+  }, [sheetIndex, showToast, title, t]);
+
   const handleOpen = useCallback(async () => {
     const f = await openPickedDocument("any");
     if (!f) return;
@@ -461,7 +505,7 @@ export function SheetEditorWindow({ initialPath, settings, isDark, onOpenSetting
     <div className="h-screen w-screen flex flex-col bg-canvas text-ink overflow-hidden select-none">
       <EditorHeader
         kind="sheet" title={title} onTitleChange={(t) => { setTitle(t); setDirty(true); }} dirty={dirty} toast={toast}
-        saving={saving} showAi={showAi} onToggleAi={() => setShowAi((v) => !v)} onSave={() => handleSave(false)} onOpenFile={handleOpen} onOpenSettings={onOpenSettings}
+        saving={saving} exporting={exporting} showAi={showAi} onToggleAi={() => setShowAi((v) => !v)} onSave={() => handleSave(false)} onExport={handleExport} onOpenFile={handleOpen} onOpenSettings={onOpenSettings}
       />
 
       <Toolbar size="xs" tooltipPlacement="bottom" aria-label={t("sheet.toolbarAria")} className="h-10 px-3 border-b border-line bg-panel/90 flex-nowrap overflow-x-auto shrink-0 w-full">

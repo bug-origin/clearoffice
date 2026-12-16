@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import type { AppSettings } from "@/types/app";
 import { createLayoutSlide, DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH, isDarkColor, SLIDE_BG_PRESETS, uid, type LiteDeck, type LiteSlide, type SlideElement, type SlideLayoutKind, type SlideShapeKind, type SlideTextAlign } from "@/types/slides";
-import { pickSaveFile, readDeck, registerWindowFilePath, writeDeck } from "@/bridge/tauri";
+import { exportDeck, pickExportFile, pickSaveFile, readDeck, registerWindowFilePath, writeDeck } from "@/bridge/tauri";
+import type { ConvertFormatId } from "@/utils/convert";
 import { ColorSwatchPopover, EditorHeader, openPickedDocument, readImageFileAsDataUrl, useDocWindowTitle, useToast } from "@/components/EditorChrome";
 import { AiSidebar } from "@/ai/AiSidebar";
 import type { CopilotPlan } from "@/ai/copilot";
@@ -93,6 +94,7 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
   const [filePath, setFilePath] = useState<string | null>(initialPath ?? null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [loading, setLoading] = useState(Boolean(initialPath));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, showToast] = useToast();
@@ -249,6 +251,20 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
     } catch (e) { showToast(t("common.saveFailed", { error: e instanceof Error ? e.message : String(e) })); } finally { setSaving(false); }
   }, [filePath, showToast, t]);
 
+  const handleExport = useCallback(async (format: ConvertFormatId) => {
+    const outPath = await pickExportFile(deckRef.current.title || t("common.untitledDeck"), format);
+    if (!outPath) return;
+    setExporting(true);
+    try {
+      await exportDeck(deckRef.current, outPath);
+      showToast(t("convert.exported", { ext: format }));
+    } catch (e) {
+      showToast(t("convert.exportFailed", { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setExporting(false);
+    }
+  }, [showToast, t]);
+
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       if (editingId) return;
@@ -355,7 +371,7 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
 
       <EditorHeader
         kind="slides" title={deck.title} onTitleChange={(t) => { setDeck((p) => ({ ...p, title: t })); setDirty(true); }} dirty={dirty} toast={toast}
-        saving={saving} showAi={showAi} onToggleAi={() => setShowAi((v) => !v)} onSave={() => handleSave(false)} onOpenFile={() => openPickedDocument("any")}
+        saving={saving} exporting={exporting} showAi={showAi} onToggleAi={() => setShowAi((v) => !v)} onSave={() => handleSave(false)} onExport={handleExport} onOpenFile={() => openPickedDocument("any")}
         onPrint={() => { setIsPrinting(true); requestAnimationFrame(() => window.print()); }} onOpenSettings={onOpenSettings}
         extraActions={<Button size="sm" variant="primary" onPress={() => { setEditingId(null); setIsPlaying(true); }} className="h-7 px-2.5 text-[12px] gap-1"><Play className="w-3 h-3 fill-current" />{t("slides.playBtn")}</Button>}
       />

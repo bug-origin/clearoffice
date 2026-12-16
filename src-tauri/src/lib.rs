@@ -5,6 +5,7 @@ mod system;
 
 use ai::local_agent::{DiscoveredLocalAgent, LocalAgentModelOption};
 use ai::{AiConfig, AiDiagnosticResult, AiStreamRegistry, ChatMessage, LocalServerProbeSnapshot};
+use ooxml::convert::ConvertResult;
 use ooxml::{LiteDeck, LiteDoc, LiteWorkbook};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -166,6 +167,41 @@ async fn write_deck(app: AppHandle, path: String, deck: LiteDeck) -> Result<(), 
 #[tauri::command] async fn install_to_applications() -> Result<SystemSetupStatus, String> { blocking("Installation task failed", system::install_to_applications).await }
 #[tauri::command] async fn set_default_file_handlers(extensions: Vec<String>) -> Result<SystemSetupStatus, String> { blocking("Failed to update default handlers", move || system::set_default_file_handlers(extensions)).await }
 #[tauri::command] fn reveal_in_applications() -> Result<(), String> { system::reveal_in_applications() }
+#[tauri::command] fn reveal_path(path: String) -> Result<(), String> { system::reveal_path(&path) }
+#[tauri::command] fn open_path_externally(path: String) -> Result<(), String> { system::open_path_externally(&path) }
+
+#[tauri::command]
+async fn convert_file(
+    app: AppHandle,
+    input_path: String,
+    target_ext: String,
+    output_dir: Option<String>,
+    overwrite: Option<bool>,
+) -> Result<ConvertResult, String> {
+    ooxml::convert::convert_file(
+        &app,
+        PathBuf::from(input_path),
+        target_ext,
+        output_dir.filter(|s| !s.trim().is_empty()).map(PathBuf::from),
+        overwrite.unwrap_or(false),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn export_document(app: AppHandle, doc: LiteDoc, output_path: String) -> Result<ConvertResult, String> {
+    ooxml::convert::export_document(&app, doc, PathBuf::from(output_path)).await
+}
+
+#[tauri::command]
+async fn export_workbook(app: AppHandle, workbook: LiteWorkbook, output_path: String) -> Result<ConvertResult, String> {
+    ooxml::convert::export_workbook(&app, workbook, PathBuf::from(output_path)).await
+}
+
+#[tauri::command]
+async fn export_deck(app: AppHandle, deck: LiteDeck, output_path: String) -> Result<ConvertResult, String> {
+    ooxml::convert::export_deck(&app, deck, PathBuf::from(output_path)).await
+}
 
 #[tauri::command] fn ai_stream_chat(window: WebviewWindow, registry: State<'_, AiStreamRegistry>, request_id: String, config: AiConfig, messages: Vec<ChatMessage>) { ai::start_stream(&registry, window, request_id, config, messages); }
 #[tauri::command] fn ai_cancel_stream(registry: State<'_, AiStreamRegistry>, request_id: String) { registry.cancel(&request_id); }
@@ -196,6 +232,7 @@ pub fn run() {
             ai_stream_chat, ai_cancel_stream, ai_cleanup_stream, ai_probe_local_servers,
             ai_probe_local_agents, ai_fetch_antigravity_models, ai_fetch_remote_models, ai_run_diagnostic,
             get_system_setup_status, install_to_applications, set_default_file_handlers, reveal_in_applications,
+            reveal_path, open_path_externally, convert_file, export_document, export_workbook, export_deck,
         ])
         .setup(|app| {
             let mut opened_cli = false;

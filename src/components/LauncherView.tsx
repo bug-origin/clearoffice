@@ -5,8 +5,9 @@ import { Surface } from "@mason-ui/react/surface";
 import { RailNav } from "@mason-ui/react/navigation";
 import { Badge, StatusBeacon } from "@mason-ui/react/feedback";
 import { masonEaseOut } from "@mason-ui/react/motion";
-import { BookOpen, Download, FileSpreadsheet, FileText, FolderOpen, Layers, Moon, Presentation, Settings2, Sparkles, Sun, Trash2 } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Download, FileSpreadsheet, FileText, FolderOpen, Layers, Moon, Presentation, Settings2, Sparkles, Sun, Trash2 } from "lucide-react";
 import { ClearOfficeLogo } from "./ClearOfficeLogo";
+import { ConverterView } from "./ConverterView";
 import { openPickedDocument } from "./EditorChrome";
 import type { AppSettings, DocKind, SettingsSection } from "@/types/app";
 import { formatActiveAiSummary } from "@/types/ai";
@@ -42,10 +43,10 @@ const fmtRel = (ts: number, justNow: string) => {
 
 export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, onOpenOnboarding, onRemoveRecent }: LauncherViewProps) {
   const { lang, t } = useI18n();
-  const [filter, setFilter] = useState<"all" | DocKind>("all");
+  const [filter, setFilter] = useState<"all" | DocKind | "convert">("all");
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const aiSummary = formatActiveAiSummary(settings.ai, lang);
-  const recent = settings.recentFiles.filter((f) => filter === "all" || f.kind === filter);
+  const recent = settings.recentFiles.filter((f) => filter === "all" || filter === "convert" || f.kind === filter);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -64,7 +65,7 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
             <ClearOfficeLogo className="w-7 h-7 shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.22)]" />
             <span className="text-[15px] font-semibold tracking-tight text-mason-ink">ClearOffice</span>
           </div>
-          <RailNav<"all" | DocKind>
+          <RailNav<"all" | DocKind | "convert">
             value={filter}
             onChange={setFilter}
             size="sm"
@@ -75,6 +76,7 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
               { id: "word", label: t("launcher.word"), icon: <FileText className={`w-4 h-4 ${filter === "word" ? "" : "text-mason-blue"}`} /> },
               { id: "sheet", label: t("launcher.excel"), icon: <FileSpreadsheet className={`w-4 h-4 ${filter === "sheet" ? "" : "text-mason-emerald"}`} /> },
               { id: "slides", label: t("launcher.ppt"), icon: <Presentation className={`w-4 h-4 ${filter === "slides" ? "" : "text-slides"}`} /> },
+              { id: "convert", label: t("launcher.convert"), icon: <ArrowLeftRight className={`w-4 h-4 ${filter === "convert" ? "" : "text-mason-muted"}`} /> },
             ]}
           />
         </div>
@@ -115,6 +117,9 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
       </aside>
 
       <main className="flex-1 min-w-0 overflow-y-auto px-8 py-7">
+        {filter === "convert" ? (
+          <ConverterView recentFiles={settings.recentFiles} />
+        ) : (
         <div className="max-w-[700px] mx-auto space-y-6">
           <div className="flex items-center justify-between">
             <h1 className="text-[18px] font-semibold tracking-tight text-mason-ink">{t("launcher.new")}</h1>
@@ -182,6 +187,7 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
             )}
           </section>
         </div>
+        )}
       </main>
     </div>
   );

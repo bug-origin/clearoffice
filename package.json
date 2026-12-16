@@ -1,7 +1,7 @@
 {
   "name": "clearoffice",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Ultra-lightweight (~5 MB) open-source Word, Excel & PowerPoint desktop suite with built-in AI Copilot, powered by Tauri 2, React 19, Mason UI, Motion, and native Rust OOXML.",
   "type": "module",
   "scripts": {

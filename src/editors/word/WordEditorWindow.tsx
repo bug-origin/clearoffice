@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@mason-ui/react/button";
 import { Input, NativeSelect } from "@mason-ui/react/field";
@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import type { AppSettings } from "@/types/app";
 import type { LiteDoc } from "@/types/document";
-import { pickSaveFile, readDocument, registerWindowFilePath, writeDocument } from "@/bridge/tauri";
+import { exportDocument, pickExportFile, pickSaveFile, readDocument, registerWindowFilePath, writeDocument } from "@/bridge/tauri";
+import type { ConvertFormatId } from "@/utils/convert";
 import { AiSidebar, type PendingAiTask } from "@/ai/AiSidebar";
 import { serializeWordForAi, type CopilotPlan } from "@/ai/copilot";
 import {
@@ -76,6 +77,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   const textColors = useMemo(() => TEXT_COLOR_SPECS.map((c) => ({ label: t(c.labelKey), value: c.value })), [t]);
   const highlightColors = useMemo(() => HIGHLIGHT_COLOR_SPECS.map((c) => ({ label: t(c.labelKey), value: c.value })), [t]);
   const editorRef = useRef<HTMLDivElement>(null);
+  const pendingHtmlRef = useRef<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const isComposingRef = useRef(false);
   const savedRangeRef = useRef<Range | null>(null);
@@ -88,6 +90,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   const [title, setTitle] = useState(() => t("common.untitledDoc"));
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [toast, showToast] = useToast();
   const [loading, setLoading] = useState(Boolean(initialPath));
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -142,14 +145,25 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   const hydrateDocument = useCallback((doc: LiteDoc) => {
     setTitle(doc.title || t("common.untitledDoc"));
     const html = liteDocToHtml(doc);
+    historyRef.current = [html];
+    historyIdxRef.current = 0;
     if (editorRef.current) {
       editorRef.current.innerHTML = html;
-      historyRef.current = [html];
-      historyIdxRef.current = 0;
+      pendingHtmlRef.current = null;
       refreshMetrics();
+    } else {
+      pendingHtmlRef.current = html;
     }
     setDirty(false);
   }, [refreshMetrics, t]);
+
+  useLayoutEffect(() => {
+    if (!loading && editorRef.current && pendingHtmlRef.current !== null) {
+      editorRef.current.innerHTML = pendingHtmlRef.current;
+      pendingHtmlRef.current = null;
+      refreshMetrics();
+    }
+  }, [loading, refreshMetrics]);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,6 +213,23 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
       setSaving(false);
     }
   }, [filePath, title, showToast, t]);
+
+  const handleExport = useCallback(async (format: ConvertFormatId) => {
+    const el = editorRef.current;
+    if (!el) return;
+    const outPath = await pickExportFile(title || t("common.untitledDoc"), format);
+    if (!outPath) return;
+    setExporting(true);
+    try {
+      const doc = domToLiteDoc(el, title || t("common.untitledDoc"));
+      await exportDocument(doc, outPath);
+      showToast(t("convert.exported", { ext: format }));
+    } catch (err) {
+      showToast(t("convert.exportFailed", { error: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      setExporting(false);
+    }
+  }, [title, showToast, t]);
 
   const handleOpenOtherFile = useCallback(async () => {
     const browserFile = await openPickedDocument("any");
@@ -576,9 +607,11 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
         dirty={dirty}
         toast={toast}
         saving={saving}
+        exporting={exporting}
         showAi={showAi}
         onToggleAi={() => setShowAi((v) => !v)}
         onSave={() => handleSave(false)}
+        onExport={handleExport}
         onOpenFile={handleOpenOtherFile}
         onPrint={() => window.print()}
         onOpenSettings={onOpenSettings}

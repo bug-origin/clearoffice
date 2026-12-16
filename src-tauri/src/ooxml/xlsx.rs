@@ -191,7 +191,7 @@ fn apply_pane(e: &BytesStart<'_>, frozen_rows: &mut Option<usize>, frozen_cols: 
     if let Some(x) = attr_val(e, b"xSplit").and_then(|s| s.parse::<usize>().ok()).filter(|&x| x > 0) { *frozen_cols = Some(x); }
 }
 
-fn parse_worksheet(xml: &str, name: String, idx: usize, shared_strings: &[String], styles: &[CellStyle]) -> SheetTab {
+fn parse_worksheet(xml: &str, name: String, idx: usize, shared_strings: &[String], styles: &[CellStyle], prefer_cached: bool) -> SheetTab {
     let (mut cells, mut col_widths, mut row_heights) = (HashMap::new(), HashMap::new(), HashMap::new());
     let (mut frozen_rows, mut frozen_cols, mut merges) = (None, None, Vec::new());
     let (mut reader, mut buf) = (Reader::from_str(xml), Vec::new());
@@ -241,15 +241,19 @@ fn parse_worksheet(xml: &str, name: String, idx: usize, shared_strings: &[String
                 b"v" => in_v = false,
                 b"t" => in_is_t = false,
                 b"c" => if let Some((r, c)) = cur_pos.take() {
-                    let raw = if let Some(f) = cur_formula.take().filter(|s| !s.is_empty()) {
-                        if f.starts_with('=') { f } else { format!("={f}") }
+                    let cached_val = match cur_type.as_deref() {
+                        Some("s") => cur_val.take().and_then(|s| s.parse::<usize>().ok()).and_then(|i| shared_strings.get(i).cloned()).unwrap_or_default(),
+                        Some("b") => if cur_val.as_deref() == Some("1") { "TRUE".into() } else { "FALSE".into() },
+                        Some("inlineStr") => std::mem::take(&mut cur_inline),
+                        _ => cur_val.take().unwrap_or_default(),
+                    };
+                    let formula_val = cur_formula.take().filter(|s| !s.is_empty()).map(|f| if f.starts_with('=') { f } else { format!("={f}") });
+                    let raw = if prefer_cached && !cached_val.is_empty() {
+                        cached_val
+                    } else if let Some(f) = formula_val {
+                        f
                     } else {
-                        match cur_type.as_deref() {
-                            Some("s") => cur_val.take().and_then(|s| s.parse::<usize>().ok()).and_then(|i| shared_strings.get(i).cloned()).unwrap_or_default(),
-                            Some("b") => if cur_val.as_deref() == Some("1") { "TRUE".into() } else { "FALSE".into() },
-                            Some("inlineStr") => std::mem::take(&mut cur_inline),
-                            _ => cur_val.take().unwrap_or_default(),
-                        }
+                        cached_val
                     };
                     let style = cur_sidx.take().and_then(|i| styles.get(i)).filter(|st| !is_style_empty(st)).cloned();
                     if !raw.is_empty() || style.is_some() { cells.insert(format!("{r},{c}"), CellData { raw, style }); }
@@ -268,6 +272,14 @@ fn parse_worksheet(xml: &str, name: String, idx: usize, shared_strings: &[String
 }
 
 pub fn read_xlsx(path: &Path, title: &str) -> Result<LiteWorkbook, String> {
+    read_xlsx_inner(path, title, false)
+}
+
+pub fn read_xlsx_with_cached_values(path: &Path, title: &str) -> Result<LiteWorkbook, String> {
+    read_xlsx_inner(path, title, true)
+}
+
+fn read_xlsx_inner(path: &Path, title: &str, prefer_cached: bool) -> Result<LiteWorkbook, String> {
     let file = File::open(path).map_err(|e| format!("Failed to open XLSX file: {e}"))?;
     let mut archive = ZipArchive::new(file).map_err(|e| format!("Invalid XLSX archive: {e}"))?;
     let shared_strings = read_zip_string(&mut archive, "xl/sharedStrings.xml").map(|s| parse_shared_strings(&s)).unwrap_or_default();
@@ -281,7 +293,7 @@ pub fn read_xlsx(path: &Path, title: &str) -> Result<LiteWorkbook, String> {
         let full_path = if target.starts_with('/') { target.trim_start_matches('/').to_string() }
             else if target.starts_with("xl/") { target } else { format!("xl/{target}") };
         if let Some(sxml) = read_zip_string(&mut archive, &full_path) {
-            sheets.push(parse_worksheet(&sxml, name, idx, &shared_strings, &styles));
+            sheets.push(parse_worksheet(&sxml, name, idx, &shared_strings, &styles, prefer_cached));
         }
     }
     if sheets.is_empty() {

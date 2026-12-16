@@ -1,6 +1,6 @@
 [package]
 name = "clearoffice"
-version = "0.2.2"
+version = "0.2.3"
 description = "Ultra-lightweight (~5 MB) open-source Word, Excel & PowerPoint suite with built-in AI Copilot"
 authors = ["ClearOffice Contributors"]
 license = "MIT"
@@ -29,6 +29,13 @@ urlencoding = "2"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-core-foundation = { version = "0.3.2", features = ["CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", features = ["NSArray", "NSString", "NSURL", "NSDictionary", "NSError", "NSGeometry", "NSObject", "NSValue", "objc2-core-foundation"] }
+objc2-app-kit = { version = "0.3.2", features = ["NSWindow", "NSView", "NSResponder", "NSGraphics", "NSPrintInfo", "NSPrintOperation", "objc2-core-foundation"] }
+objc2-web-kit = { version = "0.3.2", features = ["WKWebView", "WKWebViewConfiguration", "WKNavigation", "WKNavigationDelegate", "objc2-app-kit", "objc2-core-foundation"] }
 
 [profile.release]
 panic = "abort"

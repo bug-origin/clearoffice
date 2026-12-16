@@ -11,10 +11,11 @@ import type {
   LocalServerProbeSnapshot,
 } from "@/types/ai";
 import { DEFAULT_AI_CONFIG } from "@/types/ai";
-import type { AppSettings, DocKind, OpenWindowRequest, SettingsSection, SystemSetupStatus } from "@/types/app";
+import type { AppSettings, ConvertResult, DocKind, OpenWindowRequest, SettingsSection, SystemSetupStatus } from "@/types/app";
 import type { LiteDoc } from "@/types/document";
 import type { LiteWorkbook } from "@/types/sheet";
 import type { LiteDeck } from "@/types/slides";
+import { ALL_CONVERTIBLE_SOURCE_EXTS, CONVERT_FORMAT_META, type ConvertFormatId } from "@/utils/convert";
 import { getActiveLang, normalizeLanguage, tr } from "@/i18n";
 
 const SETTINGS_KEY = "clearoffice.settings.v1";
@@ -252,7 +253,7 @@ export async function fetchRemoteModels(baseUrl: string, apiKey: string): Promis
 
 const MOCK_SYSTEM_STATUS: SystemSetupStatus = {
   platform: "macos", isInApplications: true, applicationsInstalled: true,
-  currentAppPath: "/Applications/ClearOffice.app", version: "0.2.2",
+  currentAppPath: "/Applications/ClearOffice.app", version: "0.2.3",
   handlers: [
     { ext: "docx", uti: "org.openxmlformats.wordprocessingml.document", label: "Word Document", isDefault: true, currentAppName: "ClearOffice" },
     { ext: "xlsx", uti: "org.openxmlformats.spreadsheetml.sheet", label: "Excel Spreadsheet", isDefault: true, currentAppName: "ClearOffice" },
@@ -274,6 +275,75 @@ export async function setDefaultFileHandlers(extensions: string[]): Promise<Syst
 }
 
 export const revealInApplications = async () => { if (isTauri()) await invoke("reveal_in_applications"); };
+export const revealPath = async (path: string) => { if (isTauri()) await invoke("reveal_path", { path }); };
+export const openPathExternally = async (path: string) => { if (isTauri()) await invoke("open_path_externally", { path }); };
+
+export async function pickConvertFiles(): Promise<string[]> {
+  if (!isTauri()) return [];
+  const lang = getActiveLang();
+  const selected = await dialogOpen({
+    multiple: true,
+    filters: [
+      { name: tr(lang, "convert.filterAll"), extensions: [...ALL_CONVERTIBLE_SOURCE_EXTS] },
+      { name: tr(lang, "format.wordDoc"), extensions: ["docx", "md", "markdown", "txt", "html", "htm"] },
+      { name: tr(lang, "format.excelSheet"), extensions: ["xlsx", "csv", "tsv", "json"] },
+      { name: tr(lang, "format.pptDeck"), extensions: ["pptx"] },
+      { name: "PDF (.pdf)", extensions: ["pdf"] },
+    ],
+  });
+  if (!selected) return [];
+  return Array.isArray(selected) ? selected : [selected];
+}
+
+export async function pickOutputDirectory(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const selected = await dialogOpen({ directory: true, multiple: false });
+  return !selected || Array.isArray(selected) ? null : selected;
+}
+
+export async function pickExportFile(defaultStem: string, targetExt: ConvertFormatId): Promise<string | null> {
+  const meta = CONVERT_FORMAT_META[targetExt];
+  const cleanStem = defaultStem.replace(/\.[^./\\]+$/, "") || "export";
+  const suggested = `${cleanStem}.${meta.ext}`;
+  if (!isTauri()) return suggested;
+  return (await dialogSave({
+    defaultPath: suggested,
+    filters: [{ name: `${meta.badge} (.${meta.ext})`, extensions: [meta.ext] }],
+  })) ?? null;
+}
+
+export async function convertFile(
+  inputPath: string,
+  targetExt: ConvertFormatId,
+  outputDir?: string | null,
+  overwrite = false
+): Promise<ConvertResult> {
+  if (!isTauri()) throw new Error(tr(getActiveLang(), "convert.desktopOnly"));
+  return invoke<ConvertResult>("convert_file", {
+    inputPath,
+    targetExt,
+    outputDir: outputDir?.trim() || null,
+    overwrite,
+  });
+}
+
+export async function exportDocument(doc: LiteDoc, outputPath: string): Promise<ConvertResult> {
+  if (isTauri()) return invoke<ConvertResult>("export_document", { doc, outputPath });
+  await writeDocument(outputPath, doc);
+  return { inputPath: "", outputPath, sourceExt: "docx", targetExt: "md", outputBytes: 0, elapsedMs: 0 };
+}
+
+export async function exportWorkbook(workbook: LiteWorkbook, outputPath: string): Promise<ConvertResult> {
+  if (isTauri()) return invoke<ConvertResult>("export_workbook", { workbook, outputPath });
+  await writeWorkbook(outputPath, workbook);
+  return { inputPath: "", outputPath, sourceExt: "xlsx", targetExt: "csv", outputBytes: 0, elapsedMs: 0 };
+}
+
+export async function exportDeck(deck: LiteDeck, outputPath: string): Promise<ConvertResult> {
+  if (isTauri()) return invoke<ConvertResult>("export_deck", { deck, outputPath });
+  await writeDeck(outputPath, deck);
+  return { inputPath: "", outputPath, sourceExt: "pptx", targetExt: "json", outputBytes: 0, elapsedMs: 0 };
+}
 
 export async function runAiDiagnostic(config: AiConfig, onPreview?: (text: string) => void): Promise<AiDiagnosticResult> {
   if (!isTauri()) throw new Error(tr(getActiveLang(), "bridge.desktopOnlyDiag"));

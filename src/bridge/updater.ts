@@ -5,7 +5,7 @@ import type { AppLanguage } from "@/types/app";
 import { getActiveLang, tr } from "@/i18n";
 import { isTauri } from "./tauri";
 
-export const APP_FALLBACK_VERSION = "0.2.2";
+export const APP_FALLBACK_VERSION = "0.2.3";
 export const RELEASES_URL = "https://github.com/bug-origin/clearoffice/releases";
 
 export type UpdateStatus =

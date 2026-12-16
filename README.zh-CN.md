@@ -84,6 +84,7 @@ ClearOffice 坚持**「高频场景做透，低频重度场景果断舍弃」**�
 | **Word 文档** | `.docx`<br/>`.md` `.txt` | **~90%** | A4 纸面与宽屏流式视图、大纲目录跳转、多级标题/字号（12–36px）/行距/打印页眉页脚、粗/斜/下划线/删除线/字色/高亮/对齐、有序/无序/可勾选待办清单（`☐`/`☑`）、完整表格行列增删、本地/剪贴板/拖拽插图与缩放、超链接、`/` 斜杠命令、查找替换、打印/导出 PDF | VBA 宏、邮件合并、复杂多栏分节排版、多人批注修订追踪 |
 | **Excel 表格** | `.xlsx`<br/>`.csv` `.tsv` | **~90%** | 10 万行 Canvas 2D 虚拟网格（$O(\log K)$ 稀疏前缀和定位）、**59 个内置公式**（`SUM`/`AVERAGE`/`SUMIFS`/`COUNTIFS`/`AVERAGEIF`/`XLOOKUP`/`VLOOKUP`/`INDEX+MATCH`/`IF`/`IFERROR`/`IFNA`/`TEXTJOIN`/`DATEDIF` 等与跨表引用）、拖拽自动填充、行列增删、合并单元格、冻结首行、按列排序与筛选、数值/货币/百分比格式、`⌘F` 查找替换、多工作表、纯 SVG 柱/折/饼图预览与导出 PNG | VBA 宏、Power Query / Power Pivot、复杂动态透视表、外部数据库连接 |
 | **PPT 演示** | `.pptx` | **~88%** | 左侧缩略图管理（新建/复制/换序/删除）、16:9 编辑舞台、文本框/6 种图形/表格/图片（支持粘贴与拖拽）、GPU `translate3d` 零重渲染拖拽/缩放/旋转、`Shift` 多选与框选、6 向对齐、图层顺序、跨页复制粘贴、主题背景、演讲者备注、全屏放映模式（键盘翻页 + 备注浮层）、多页打印导出 PDF | 复杂时间轴路径动画、3D 切换特效、音视频剪辑、SmartArt 专有编辑、母版编程 |
+| **格式转换** | `.docx` `.xlsx` `.pptx` `.md` `.csv` `.tsv` `.json` `.html` `.txt` `.pdf` | **~95%** | 启动台纯本地批量拖拽转换工作台 + Word/Excel/PPT 顶栏一键「导出」；零体积原生分页矢量 PDF（A4 与 16:9 满页）、Markdown/Word 自动分页转 PPTX、JSON ↔ Excel/CSV 双向互转、PPTX 转 Word/Markdown 讲义，以及支持 macOS 原生 Apple Vision OCR 扫描件兜底的 PDF → DOCX/MD/TXT | 破解加密 PDF、CAD/EPS 专业矢量格式转换 |
 
 ---
 
