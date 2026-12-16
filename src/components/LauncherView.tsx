@@ -104,7 +104,7 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
           </button>
           <div className="grid grid-cols-3 gap-1.5">
             <IconButton label="安装引导" variant="secondary" size="sm" onPress={onOpenOnboarding} className="w-full h-8"><BookOpen className="w-3.5 h-3.5" /></IconButton>
-            <IconButton label={isDark ? "切换精磨白石" : "切换精磨黑石"} variant="secondary" size="sm" onPress={onToggleTheme} className="w-full h-8">
+            <IconButton label={isDark ? "切换浅色模式" : "切换深色模式"} variant="secondary" size="sm" onPress={onToggleTheme} className="w-full h-8">
               {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </IconButton>
             <IconButton label="偏好设置" variant="secondary" size="sm" onPress={() => onOpenSettings("general")} className="w-full h-8"><Settings2 className="w-3.5 h-3.5" /></IconButton>

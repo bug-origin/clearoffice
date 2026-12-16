@@ -21,7 +21,7 @@ interface SettingsWindowProps {
 }
 
 const SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: string; icon: typeof SlidersHorizontal }> = [
-  { id: "general", title: "通用", subtitle: "石材外观、应用安装位置与偏好", icon: SlidersHorizontal },
+  { id: "general", title: "通用", subtitle: "外观主题、应用安装位置与软件更新", icon: SlidersHorizontal },
   { id: "ai", title: "AI 引擎", subtitle: "端侧本地模型、本机 CLI Agent 与自定义 API", icon: Sparkles },
   { id: "associations", title: "默认打开方式", subtitle: "管理访达双击 .docx / .xlsx / .pptx / .csv 的默认关联", icon: FileCheck2 },
   { id: "shortcuts", title: "快捷键与关于", subtitle: "高频编辑快捷键与开源版本信息", icon: Keyboard },
@@ -151,17 +151,17 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
             {section === "general" && (
               <>
                 <Surface variant="plate" radius="lg" padding="md" className="space-y-3">
-                  <div className="text-[12.5px] font-semibold text-mason-ink">石材外观</div>
+                  <div className="text-[12.5px] font-semibold text-mason-ink">外观</div>
                   <SegmentedControl<ThemeMode>
                     value={settings.theme}
                     onChange={(theme) => onSave({ ...settings, theme })}
                     fullWidth
                     size="md"
-                    ariaLabel="选择石材外观主题"
+                    ariaLabel="选择外观主题"
                     options={[
                       { id: "system", label: "跟随系统", icon: <Monitor className="w-3.5 h-3.5" /> },
-                      { id: "light", label: "精磨白石", icon: <Sun className="w-3.5 h-3.5" /> },
-                      { id: "dark", label: "精磨黑石", icon: <Moon className="w-3.5 h-3.5" /> },
+                      { id: "light", label: "浅色", icon: <Sun className="w-3.5 h-3.5" /> },
+                      { id: "dark", label: "深色", icon: <Moon className="w-3.5 h-3.5" /> },
                     ]}
                   />
                 </Surface>

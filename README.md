@@ -36,7 +36,7 @@
 | Word 文档 · A4 纸面与 AI 校对 | Excel 表格 · 虚拟网格与动态公式 |
 | :---: | :---: |
 | ![ClearOffice Word](./docs/screenshots/word.png) | ![ClearOffice Excel](./docs/screenshots/excel.png) |
-| **PPT 演示 · 16:9 舞台与 AI 排版** | **偏好设置 · 石材外观与 GitHub Releases 应用内更新** |
+| **PPT 演示 · 16:9 舞台与 AI 排版** | **偏好设置 · 外观主题与应用内更新** |
 | ![ClearOffice PPT](./docs/screenshots/slides.png) | ![ClearOffice Settings](./docs/screenshots/settings.png) |
 
 ---
