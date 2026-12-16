@@ -15,6 +15,7 @@ import type { AppSettings, DocKind, OpenWindowRequest, SettingsSection, SystemSe
 import type { LiteDoc } from "@/types/document";
 import type { LiteWorkbook } from "@/types/sheet";
 import type { LiteDeck } from "@/types/slides";
+import { getActiveLang, normalizeLanguage, tr } from "@/i18n";
 
 const SETTINGS_KEY = "clearoffice.settings.v1";
 
@@ -22,6 +23,7 @@ export const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS
 
 export const defaultSettings = (): AppSettings => ({
   theme: "system",
+  language: "en",
   ai: { ...DEFAULT_AI_CONFIG },
   recentFiles: [],
   onboardingCompleted: false,
@@ -95,33 +97,42 @@ export const registerWindowFilePath = async (path: string) => {
   if (isTauri()) await invoke("register_window_file_path", { path });
 };
 
-const OPEN_FILTERS: Record<DocKind | "any", Array<{ name: string; extensions: string[] }>> = {
-  word: [{ name: "文档文件", extensions: ["docx", "md", "txt"] }],
-  sheet: [{ name: "表格文件", extensions: ["xlsx", "csv", "tsv"] }],
-  slides: [{ name: "演示文稿", extensions: ["pptx"] }],
-  any: [
-    { name: "所有支持格式", extensions: ["docx", "xlsx", "pptx", "csv", "tsv", "md", "txt"] },
-    { name: "Word 文档", extensions: ["docx", "md", "txt"] },
-    { name: "Excel 表格", extensions: ["xlsx", "csv", "tsv"] },
-    { name: "PPT 演示", extensions: ["pptx"] },
-  ],
-};
+function getOpenFilters(kind: DocKind | "any"): Array<{ name: string; extensions: string[] }> {
+  const lang = getActiveLang();
+  const map: Record<DocKind | "any", Array<{ name: string; extensions: string[] }>> = {
+    word: [{ name: tr(lang, "format.docFiles"), extensions: ["docx", "md", "txt"] }],
+    sheet: [{ name: tr(lang, "format.sheetFiles"), extensions: ["xlsx", "csv", "tsv"] }],
+    slides: [{ name: tr(lang, "format.slidesFiles"), extensions: ["pptx"] }],
+    any: [
+      { name: tr(lang, "format.allSupported"), extensions: ["docx", "xlsx", "pptx", "csv", "tsv", "md", "txt"] },
+      { name: tr(lang, "format.wordDoc"), extensions: ["docx", "md", "txt"] },
+      { name: tr(lang, "format.excelSheet"), extensions: ["xlsx", "csv", "tsv"] },
+      { name: tr(lang, "format.pptDeck"), extensions: ["pptx"] },
+    ],
+  };
+  return map[kind];
+}
 
-const SAVE_FILTERS: Record<DocKind, { ext: string; filters: Array<{ name: string; extensions: string[] }> }> = {
-  word: { ext: "docx", filters: [{ name: "Word 文档 (.docx)", extensions: ["docx"] }, { name: "Markdown (.md)", extensions: ["md"] }, { name: "纯文本 (.txt)", extensions: ["txt"] }] },
-  sheet: { ext: "xlsx", filters: [{ name: "Excel 工作簿 (.xlsx)", extensions: ["xlsx"] }, { name: "CSV 表格 (.csv)", extensions: ["csv"] }, { name: "TSV 表格 (.tsv)", extensions: ["tsv"] }] },
-  slides: { ext: "pptx", filters: [{ name: "PowerPoint 演示文稿 (.pptx)", extensions: ["pptx"] }] },
-};
+function getSaveFilters(kind: DocKind): { ext: string; filters: Array<{ name: string; extensions: string[] }> } {
+  const lang = getActiveLang();
+  const map: Record<DocKind, { ext: string; filters: Array<{ name: string; extensions: string[] }> }> = {
+    word: { ext: "docx", filters: [{ name: tr(lang, "format.wordDocExt"), extensions: ["docx"] }, { name: tr(lang, "format.markdownExt"), extensions: ["md"] }, { name: tr(lang, "format.plainText"), extensions: ["txt"] }] },
+    sheet: { ext: "xlsx", filters: [{ name: tr(lang, "format.excelExt"), extensions: ["xlsx"] }, { name: tr(lang, "format.csvExt"), extensions: ["csv"] }, { name: tr(lang, "format.tsvExt"), extensions: ["tsv"] }] },
+    slides: { ext: "pptx", filters: [{ name: tr(lang, "format.pptExt"), extensions: ["pptx"] }] },
+  };
+  return map[kind];
+}
 
 export async function pickOpenFile(kind: DocKind | "any" = "any"): Promise<{ path?: string; browserFile?: File } | null> {
+  const filters = getOpenFilters(kind);
   if (isTauri()) {
-    const selected = await dialogOpen({ multiple: false, filters: OPEN_FILTERS[kind] });
+    const selected = await dialogOpen({ multiple: false, filters });
     return !selected || Array.isArray(selected) ? null : { path: selected };
   }
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = OPEN_FILTERS[kind][0].extensions.map((e) => `.${e}`).join(",");
+    input.accept = filters[0].extensions.map((e) => `.${e}`).join(",");
     input.onchange = () => resolve(input.files?.[0] ? { browserFile: input.files[0] } : null);
     input.click();
   });
@@ -129,14 +140,14 @@ export async function pickOpenFile(kind: DocKind | "any" = "any"): Promise<{ pat
 
 export async function pickSaveFile(kind: DocKind, defaultName: string): Promise<string | null> {
   if (!isTauri()) return defaultName;
-  const { ext, filters } = SAVE_FILTERS[kind];
+  const { ext, filters } = getSaveFilters(kind);
   const suggested = defaultName.includes(".") ? defaultName : `${defaultName}.${ext}`;
   return (await dialogSave({ defaultPath: suggested, filters })) ?? null;
 }
 
 export async function readDocument(path: string): Promise<LiteDoc> {
   if (isTauri()) return invoke<LiteDoc>("read_document", { path });
-  throw new Error("浏览器预览模式不支持直接读取本地路径，请使用桌面客户端");
+  throw new Error(tr(getActiveLang(), "bridge.desktopOnlyRead"));
 }
 
 export async function writeDocument(path: string, doc: LiteDoc): Promise<void> {
@@ -154,7 +165,7 @@ export async function writeDocument(path: string, doc: LiteDoc): Promise<void> {
 
 export async function readWorkbook(path: string): Promise<LiteWorkbook> {
   if (isTauri()) return invoke<LiteWorkbook>("read_workbook", { path });
-  throw new Error("浏览器预览模式不支持直接读取本地路径，请使用桌面客户端");
+  throw new Error(tr(getActiveLang(), "bridge.desktopOnlyRead"));
 }
 
 export async function writeWorkbook(path: string, workbook: LiteWorkbook): Promise<void> {
@@ -178,7 +189,7 @@ export async function writeWorkbook(path: string, workbook: LiteWorkbook): Promi
 
 export async function readDeck(path: string): Promise<LiteDeck> {
   if (isTauri()) return invoke<LiteDeck>("read_deck", { path });
-  throw new Error("浏览器预览模式不支持直接读取本地 .pptx，请使用桌面客户端");
+  throw new Error(tr(getActiveLang(), "bridge.desktopOnlyPptx"));
 }
 
 export async function writeDeck(path: string, deck: LiteDeck): Promise<void> {
@@ -195,10 +206,13 @@ export async function setWindowFullscreen(fullscreen: boolean): Promise<void> {
 }
 
 export async function getSettings(): Promise<AppSettings> {
-  if (isTauri()) return invoke<AppSettings>("get_settings");
+  if (isTauri()) {
+    const s = await invoke<AppSettings>("get_settings");
+    return { ...defaultSettings(), ...s, language: normalizeLanguage(s.language) };
+  }
   try {
     const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null") as Partial<AppSettings> | null;
-    if (parsed) return { ...defaultSettings(), ...parsed, ai: { ...DEFAULT_AI_CONFIG, ...(parsed.ai ?? {}) } };
+    if (parsed) return { ...defaultSettings(), ...parsed, language: normalizeLanguage(parsed.language), ai: { ...DEFAULT_AI_CONFIG, ...(parsed.ai ?? {}) } };
   } catch { /* ignore */ }
   return defaultSettings();
 }
@@ -225,7 +239,7 @@ export const probeLocalAgents = async (): Promise<DiscoveredLocalAgent[]> =>
   isTauri() ? invoke("ai_probe_local_agents") : [];
 
 export const fetchAntigravityModels = async (customBinaryPath?: string): Promise<LocalAgentModelOption[]> => {
-  if (!isTauri()) throw new Error("仅桌面客户端支持拉取本机 CLI 模型");
+  if (!isTauri()) throw new Error(tr(getActiveLang(), "bridge.desktopOnlyCliModels"));
   return invoke("ai_fetch_antigravity_models", { customBinaryPath: customBinaryPath?.trim() || null });
 };
 
@@ -240,11 +254,11 @@ const MOCK_SYSTEM_STATUS: SystemSetupStatus = {
   platform: "macos", isInApplications: true, applicationsInstalled: true,
   currentAppPath: "/Applications/ClearOffice.app", version: "0.2.1",
   handlers: [
-    { ext: "docx", uti: "org.openxmlformats.wordprocessingml.document", label: "Word 文档", isDefault: true, currentAppName: "ClearOffice" },
-    { ext: "xlsx", uti: "org.openxmlformats.spreadsheetml.sheet", label: "Excel 表格", isDefault: true, currentAppName: "ClearOffice" },
-    { ext: "pptx", uti: "org.openxmlformats.presentationml.presentation", label: "PPT 演示", isDefault: true, currentAppName: "ClearOffice" },
-    { ext: "csv", uti: "public.comma-separated-values-text", label: "CSV 数据表", isDefault: true, currentAppName: "ClearOffice" },
-    { ext: "md", uti: "net.daringfireball.markdown", label: "Markdown 文档", isDefault: false, currentAppName: "Xcode" },
+    { ext: "docx", uti: "org.openxmlformats.wordprocessingml.document", label: "Word Document", isDefault: true, currentAppName: "ClearOffice" },
+    { ext: "xlsx", uti: "org.openxmlformats.spreadsheetml.sheet", label: "Excel Spreadsheet", isDefault: true, currentAppName: "ClearOffice" },
+    { ext: "pptx", uti: "org.openxmlformats.presentationml.presentation", label: "PPT Presentation", isDefault: true, currentAppName: "ClearOffice" },
+    { ext: "csv", uti: "public.comma-separated-values-text", label: "CSV Table", isDefault: true, currentAppName: "ClearOffice" },
+    { ext: "md", uti: "net.daringfireball.markdown", label: "Markdown Document", isDefault: false, currentAppName: "Xcode" },
   ],
 };
 
@@ -262,7 +276,7 @@ export async function setDefaultFileHandlers(extensions: string[]): Promise<Syst
 export const revealInApplications = async () => { if (isTauri()) await invoke("reveal_in_applications"); };
 
 export async function runAiDiagnostic(config: AiConfig, onPreview?: (text: string) => void): Promise<AiDiagnosticResult> {
-  if (!isTauri()) throw new Error("请在桌面客户端中运行诊断测试");
+  if (!isTauri()) throw new Error(tr(getActiveLang(), "bridge.desktopOnlyDiag"));
   const unlisten = onPreview ? tauriListen<string>("ai-diagnostic-preview", onPreview) : undefined;
   try { return await invoke<AiDiagnosticResult>("ai_run_diagnostic", { config }); } finally { unlisten?.(); }
 }
@@ -295,8 +309,8 @@ export function streamAiChat(
       const base = (isLocal ? config.localServerBaseUrl : config.customApiBaseUrl).trim().replace(/\/+$/, "");
       const model = (isLocal ? config.localServerModel : config.customApiModel).trim();
       const apiKey = isLocal ? "" : config.customApiKey.trim();
-      if (!base) throw new Error("请先填写接口地址");
-      if (!isLocal && !apiKey) throw new Error("请先配置 API Key");
+      if (!base) throw new Error(tr(getActiveLang(), "bridge.enterBaseUrl"));
+      if (!isLocal && !apiKey) throw new Error(tr(getActiveLang(), "bridge.enterApiKey"));
       const resp = await fetch(base.endsWith("/chat/completions") ? base : `${base}/chat/completions`, {
         method: "POST", signal: controller.signal,
         headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },

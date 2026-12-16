@@ -12,6 +12,7 @@ import type { AppSettings, DocKind, SettingsSection } from "@/types/app";
 import { formatActiveAiSummary } from "@/types/ai";
 import { isTauri, openDocumentWindow } from "@/bridge/tauri";
 import { createUpdaterController } from "@/bridge/updater";
+import { useI18n, type MessageKey } from "@/i18n";
 
 interface LauncherViewProps {
   settings: AppSettings;
@@ -22,17 +23,17 @@ interface LauncherViewProps {
   onRemoveRecent: (path: string) => void;
 }
 
-const SLABS: Array<{ kind: DocKind; title: string; exts: string; tint: string; Icon: typeof FileText }> = [
-  { kind: "word", title: "Word 文档", exts: ".docx · .md", tint: "text-mason-blue", Icon: FileText },
-  { kind: "sheet", title: "Excel 表格", exts: ".xlsx · .csv", tint: "text-mason-emerald", Icon: FileSpreadsheet },
-  { kind: "slides", title: "PPT 演示", exts: ".pptx", tint: "text-slides", Icon: Presentation },
+const SLABS: Array<{ kind: DocKind; titleKey: MessageKey; exts: string; tint: string; Icon: typeof FileText }> = [
+  { kind: "word", titleKey: "launcher.wordTitle", exts: ".docx · .md", tint: "text-mason-blue", Icon: FileText },
+  { kind: "sheet", titleKey: "launcher.sheetTitle", exts: ".xlsx · .csv", tint: "text-mason-emerald", Icon: FileSpreadsheet },
+  { kind: "slides", titleKey: "launcher.slidesTitle", exts: ".pptx", tint: "text-slides", Icon: Presentation },
 ];
 
 const KIND_ICON = { word: [FileText, "text-mason-blue"], sheet: [FileSpreadsheet, "text-mason-emerald"], slides: [Presentation, "text-slides"] } as const;
 
-const fmtRel = (ts: number) => {
+const fmtRel = (ts: number, justNow: string) => {
   const d = Date.now() - ts;
-  if (d < 60_000) return "刚刚";
+  if (d < 60_000) return justNow;
   if (d < 3_600_000) return `${Math.floor(d / 60_000)}m`;
   if (d < 86_400_000) return `${Math.floor(d / 3_600_000)}h`;
   const dt = new Date(ts);
@@ -40,9 +41,10 @@ const fmtRel = (ts: number) => {
 };
 
 export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, onOpenOnboarding, onRemoveRecent }: LauncherViewProps) {
+  const { lang, t } = useI18n();
   const [filter, setFilter] = useState<"all" | DocKind>("all");
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
-  const aiSummary = formatActiveAiSummary(settings.ai);
+  const aiSummary = formatActiveAiSummary(settings.ai, lang);
   const recent = settings.recentFiles.filter((f) => filter === "all" || f.kind === filter);
 
   useEffect(() => {
@@ -67,12 +69,12 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
             onChange={setFilter}
             size="sm"
             layoutId="launcherFilterPill"
-            ariaLabel="文档类型筛选"
+            ariaLabel={t("launcher.filterAria")}
             items={[
-              { id: "all", label: "全部", icon: <Layers className="w-4 h-4" /> },
-              { id: "word", label: "Word", icon: <FileText className={`w-4 h-4 ${filter === "word" ? "" : "text-mason-blue"}`} /> },
-              { id: "sheet", label: "Excel", icon: <FileSpreadsheet className={`w-4 h-4 ${filter === "sheet" ? "" : "text-mason-emerald"}`} /> },
-              { id: "slides", label: "PPT", icon: <Presentation className={`w-4 h-4 ${filter === "slides" ? "" : "text-slides"}`} /> },
+              { id: "all", label: t("launcher.all"), icon: <Layers className="w-4 h-4" /> },
+              { id: "word", label: t("launcher.word"), icon: <FileText className={`w-4 h-4 ${filter === "word" ? "" : "text-mason-blue"}`} /> },
+              { id: "sheet", label: t("launcher.excel"), icon: <FileSpreadsheet className={`w-4 h-4 ${filter === "sheet" ? "" : "text-mason-emerald"}`} /> },
+              { id: "slides", label: t("launcher.ppt"), icon: <Presentation className={`w-4 h-4 ${filter === "slides" ? "" : "text-slides"}`} /> },
             ]}
           />
         </div>
@@ -86,7 +88,7 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
             >
               <span className="inline-flex items-center gap-1.5 truncate">
                 <Download className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate font-medium">新版本 v{availableVersion}</span>
+                <span className="truncate font-medium">{t("launcher.newVersion", { version: availableVersion })}</span>
               </span>
               <StatusBeacon status="online" pulse className="shrink-0" />
             </button>
@@ -103,11 +105,11 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
             <StatusBeacon status={aiSummary.ready ? "online" : "working"} pulse={false} className="shrink-0" />
           </button>
           <div className="grid grid-cols-3 gap-1.5">
-            <IconButton label="安装引导" variant="secondary" size="sm" onPress={onOpenOnboarding} className="w-full h-8"><BookOpen className="w-3.5 h-3.5" /></IconButton>
-            <IconButton label={isDark ? "切换浅色模式" : "切换深色模式"} variant="secondary" size="sm" onPress={onToggleTheme} className="w-full h-8">
+            <IconButton label={t("launcher.onboarding")} variant="secondary" size="sm" onPress={onOpenOnboarding} className="w-full h-8"><BookOpen className="w-3.5 h-3.5" /></IconButton>
+            <IconButton label={isDark ? t("launcher.switchLight") : t("launcher.switchDark")} variant="secondary" size="sm" onPress={onToggleTheme} className="w-full h-8">
               {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </IconButton>
-            <IconButton label="偏好设置" variant="secondary" size="sm" onPress={() => onOpenSettings("general")} className="w-full h-8"><Settings2 className="w-3.5 h-3.5" /></IconButton>
+            <IconButton label={t("common.settings")} variant="secondary" size="sm" onPress={() => onOpenSettings("general")} className="w-full h-8"><Settings2 className="w-3.5 h-3.5" /></IconButton>
           </div>
         </div>
       </aside>
@@ -115,10 +117,10 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
       <main className="flex-1 min-w-0 overflow-y-auto px-8 py-7">
         <div className="max-w-[700px] mx-auto space-y-6">
           <div className="flex items-center justify-between">
-            <h1 className="text-[18px] font-semibold tracking-tight text-mason-ink">新建</h1>
+            <h1 className="text-[18px] font-semibold tracking-tight text-mason-ink">{t("launcher.new")}</h1>
             <Button variant="secondary" size="sm" onPress={() => openPickedDocument(filter === "all" ? "any" : filter)}>
               <FolderOpen className="w-3.5 h-3.5" />
-              打开文件
+              {t("launcher.openFile")}
             </Button>
           </div>
 
@@ -128,7 +130,7 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
             transition={{ duration: 0.18, ease: masonEaseOut }}
             className={`grid gap-3 ${filter === "all" ? "grid-cols-3" : "grid-cols-2"}`}
           >
-            {SLABS.filter((s) => filter === "all" || s.kind === filter).map(({ kind, title, exts, tint, Icon }) => (
+            {SLABS.filter((s) => filter === "all" || s.kind === filter).map(({ kind, titleKey, exts, tint, Icon }) => (
               <Surface
                 key={kind}
                 as="button"
@@ -144,7 +146,7 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[14px] font-semibold text-mason-ink truncate">{title}</div>
+                  <div className="text-[14px] font-semibold text-mason-ink truncate">{t(titleKey)}</div>
                   <div className="text-[11px] text-mason-muted font-mason-mono mt-0.5 truncate">{exts}</div>
                 </div>
               </Surface>
@@ -153,11 +155,11 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
 
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-[12px] font-medium text-mason-muted">最近</h2>
+              <h2 className="text-[12px] font-medium text-mason-muted">{t("launcher.recent")}</h2>
               {recent.length > 0 && <Badge tone="neutral" mono>{recent.length}</Badge>}
             </div>
             {recent.length === 0 ? (
-              <div className="rounded-mason-lg border border-dashed border-mason-border py-7 px-4 text-center text-[12px] text-mason-muted">暂无最近文件</div>
+              <div className="rounded-mason-lg border border-dashed border-mason-border py-7 px-4 text-center text-[12px] text-mason-muted">{t("launcher.noRecent")}</div>
             ) : (
               <Surface variant="plate" radius="lg" padding="none" className="divide-y divide-mason-divider overflow-hidden">
                 {recent.map((item) => {
@@ -169,8 +171,8 @@ export function LauncherView({ settings, isDark, onToggleTheme, onOpenSettings, 
                         <div className="text-[13px] font-medium text-mason-ink truncate">{item.name}</div>
                         <div className="text-[11px] text-mason-muted truncate font-mason-mono">{item.path}</div>
                       </div>
-                      <span className="text-[11px] text-mason-muted tabular-nums shrink-0 font-mason-mono">{fmtRel(item.updatedAt)}</span>
-                      <IconButton label="移除记录" variant="ghost" size="sm" onPress={() => onRemoveRecent(item.path)} className="opacity-0 group-hover:opacity-100 w-7 h-7 text-mason-muted hover:text-mason-rose">
+                      <span className="text-[11px] text-mason-muted tabular-nums shrink-0 font-mason-mono">{fmtRel(item.updatedAt, t("common.justNow"))}</span>
+                      <IconButton label={t("launcher.removeRecent")} variant="ghost" size="sm" onPress={() => onRemoveRecent(item.path)} className="opacity-0 group-hover:opacity-100 w-7 h-7 text-mason-muted hover:text-mason-rose">
                         <Trash2 className="w-3.5 h-3.5" />
                       </IconButton>
                     </div>

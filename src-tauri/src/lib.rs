@@ -59,14 +59,14 @@ fn spawn_document_window_inner(app: &AppHandle, kind: &str, file_path: Option<St
     let title = if let Some(ref p) = file_path {
         format!("{} — ClearOffice", std::path::Path::new(p).file_name().and_then(|s| s.to_str()).unwrap_or(p))
     } else {
-        let noun = match mode { "sheet" => "表格", "slides" => "演示", _ => "文档" };
-        format!("未命名{noun} {id} — ClearOffice")
+        let noun = match mode { "sheet" => "Spreadsheet", "slides" => "Presentation", _ => "Document" };
+        format!("Untitled {noun} {id} — ClearOffice")
     };
     let (w, h) = match mode { "sheet" => (1280.0, 820.0), "slides" => (1280.0, 800.0), _ => (1140.0, 800.0) };
     let offset = ((id % 8) as f64) * 26.0;
     let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(PathBuf::from(query)))
         .title(&title).inner_size(w, h).min_inner_size(760.0, 520.0).position(96.0 + offset, 64.0 + offset)
-        .resizable(true).decorations(true).build().map_err(|e| format!("无法创建独立窗口: {e}"))?;
+        .resizable(true).decorations(true).build().map_err(|e| format!("Failed to create window: {e}"))?;
     let _ = win.set_focus();
 
     if let Some(p) = file_path {
@@ -85,7 +85,7 @@ fn spawn_launcher_window_inner(app: &AppHandle) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("launcher") { focus_window(&win); return Ok(()); }
     WebviewWindowBuilder::new(app, "launcher", WebviewUrl::App(PathBuf::from("index.html?mode=launcher")))
         .title("ClearOffice").inner_size(960.0, 640.0).min_inner_size(760.0, 520.0).center().resizable(true).decorations(true)
-        .build().map_err(|e| format!("无法打开主窗口: {e}"))?;
+        .build().map_err(|e| format!("Failed to open launcher window: {e}"))?;
     Ok(())
 }
 
@@ -94,7 +94,7 @@ fn spawn_utility_window(app: &AppHandle, label: &str, url: &str, title: &str, w:
         .title(title).inner_size(w, h).center().resizable(false).maximizable(false).minimizable(minimizable).decorations(true);
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(TitleBarStyle::Overlay).hidden_title(true);
-    let win = builder.build().map_err(|e| format!("无法打开窗口: {e}"))?;
+    let win = builder.build().map_err(|e| format!("Failed to open window: {e}"))?;
     let _ = win.set_focus();
     Ok(())
 }
@@ -102,12 +102,12 @@ fn spawn_utility_window(app: &AppHandle, label: &str, url: &str, title: &str, w:
 fn spawn_settings_window_inner(app: &AppHandle, section: Option<String>) -> Result<(), String> {
     let sec = section.unwrap_or_else(|| "general".into());
     if let Some(win) = app.get_webview_window("settings") { let _ = win.emit("settings-navigate", &sec); focus_window(&win); return Ok(()); }
-    spawn_utility_window(app, "settings", &format!("index.html?mode=settings&section={}", urlencoding::encode(&sec)), "ClearOffice 偏好设置", 772.0, 576.0, true)
+    spawn_utility_window(app, "settings", &format!("index.html?mode=settings&section={}", urlencoding::encode(&sec)), "ClearOffice Settings", 772.0, 576.0, true)
 }
 
 fn spawn_onboarding_window_inner(app: &AppHandle) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("onboarding") { focus_window(&win); return Ok(()); }
-    spawn_utility_window(app, "onboarding", "index.html?mode=onboarding", "欢迎使用 ClearOffice", 500.0, 492.0, false)
+    spawn_utility_window(app, "onboarding", "index.html?mode=onboarding", "Welcome to ClearOffice", 500.0, 492.0, false)
 }
 
 #[tauri::command]
@@ -135,36 +135,36 @@ async fn blocking<T: Send + 'static>(err_ctx: &str, f: impl FnOnce() -> Result<T
     tokio::task::spawn_blocking(f).await.map_err(|e| format!("{err_ctx}: {e}"))?
 }
 
-#[tauri::command] async fn read_document(path: String) -> Result<LiteDoc, String> { blocking("后台读取任务失败", move || ooxml::read_document_file(&PathBuf::from(path))).await }
+#[tauri::command] async fn read_document(path: String) -> Result<LiteDoc, String> { blocking("Background document read failed", move || ooxml::read_document_file(&PathBuf::from(path))).await }
 #[tauri::command]
 async fn write_document(app: AppHandle, path: String, doc: LiteDoc) -> Result<(), String> {
     let pb = PathBuf::from(&path);
-    blocking("后台写入任务失败", move || ooxml::write_document_file(&pb, &doc)).await?;
+    blocking("Background document write failed", move || ooxml::write_document_file(&pb, &doc)).await?;
     let _ = app.emit("settings-updated", &storage::record_recent_file(&app, &path, "word"));
     Ok(())
 }
-#[tauri::command] async fn read_workbook(path: String) -> Result<LiteWorkbook, String> { blocking("后台读取表格任务失败", move || ooxml::read_workbook_file(&PathBuf::from(path))).await }
+#[tauri::command] async fn read_workbook(path: String) -> Result<LiteWorkbook, String> { blocking("Background workbook read failed", move || ooxml::read_workbook_file(&PathBuf::from(path))).await }
 #[tauri::command]
 async fn write_workbook(app: AppHandle, path: String, workbook: LiteWorkbook) -> Result<(), String> {
     let pb = PathBuf::from(&path);
-    blocking("后台写入表格任务失败", move || ooxml::write_workbook_file(&pb, &workbook)).await?;
+    blocking("Background workbook write failed", move || ooxml::write_workbook_file(&pb, &workbook)).await?;
     let _ = app.emit("settings-updated", &storage::record_recent_file(&app, &path, "sheet"));
     Ok(())
 }
-#[tauri::command] async fn read_deck(path: String) -> Result<LiteDeck, String> { blocking("后台读取演示文稿任务失败", move || ooxml::read_deck_file(&PathBuf::from(path))).await }
+#[tauri::command] async fn read_deck(path: String) -> Result<LiteDeck, String> { blocking("Background presentation read failed", move || ooxml::read_deck_file(&PathBuf::from(path))).await }
 #[tauri::command]
 async fn write_deck(app: AppHandle, path: String, deck: LiteDeck) -> Result<(), String> {
     let pb = PathBuf::from(&path);
-    blocking("后台写入演示文稿任务失败", move || ooxml::write_deck_file(&pb, &deck)).await?;
+    blocking("Background presentation write failed", move || ooxml::write_deck_file(&pb, &deck)).await?;
     let _ = app.emit("settings-updated", &storage::record_recent_file(&app, &path, "slides"));
     Ok(())
 }
 
 #[tauri::command] fn get_settings(app: AppHandle) -> AppSettings { storage::load_settings(&app) }
 #[tauri::command] fn update_settings(app: AppHandle, settings: AppSettings) -> Result<(), String> { storage::save_settings(&app, &settings)?; let _ = app.emit("settings-updated", &settings); Ok(()) }
-#[tauri::command] async fn get_system_setup_status() -> Result<SystemSetupStatus, String> { blocking("读取系统状态失败", || Ok(system::get_system_setup_status())).await }
-#[tauri::command] async fn install_to_applications() -> Result<SystemSetupStatus, String> { blocking("安装任务失败", system::install_to_applications).await }
-#[tauri::command] async fn set_default_file_handlers(extensions: Vec<String>) -> Result<SystemSetupStatus, String> { blocking("设置默认应用任务失败", move || system::set_default_file_handlers(extensions)).await }
+#[tauri::command] async fn get_system_setup_status() -> Result<SystemSetupStatus, String> { blocking("Failed to read system status", || Ok(system::get_system_setup_status())).await }
+#[tauri::command] async fn install_to_applications() -> Result<SystemSetupStatus, String> { blocking("Installation task failed", system::install_to_applications).await }
+#[tauri::command] async fn set_default_file_handlers(extensions: Vec<String>) -> Result<SystemSetupStatus, String> { blocking("Failed to update default handlers", move || system::set_default_file_handlers(extensions)).await }
 #[tauri::command] fn reveal_in_applications() -> Result<(), String> { system::reveal_in_applications() }
 
 #[tauri::command] fn ai_stream_chat(window: WebviewWindow, registry: State<'_, AiStreamRegistry>, request_id: String, config: AiConfig, messages: Vec<ChatMessage>) { ai::start_stream(&registry, window, request_id, config, messages); }

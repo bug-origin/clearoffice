@@ -64,10 +64,10 @@ describe("Performance & Algorithmic Complexity Regression Suite", () => {
       cells[`${r},1`] = { raw: String((r % 10) + 1) };
       cells[`${r},2`] = { raw: String(50 + (r % 25)) };
       cells[`${r},3`] = { raw: `=B${r + 1}*C${r + 1}` };
-      cells[`${r},4`] = { raw: `=IF(D${r + 1}>400,"高","常")` };
+      cells[`${r},4`] = { raw: `=IF(D${r + 1}>400,"High","Std")` };
     }
     cells[`${N + 1},3`] = { raw: `=SUM(D2:D${N + 1})` };
-    cells[`${N + 1},4`] = { raw: `=COUNTIF(E2:E${N + 1},"高")` };
+    cells[`${N + 1},4`] = { raw: `=COUNTIF(E2:E${N + 1},"High")` };
 
     const wb: LiteWorkbook = {
       title: "PerfLedger",

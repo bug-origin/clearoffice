@@ -21,24 +21,44 @@ import type { CopilotPlan } from "@/ai/copilot";
 import { SlideStage } from "./SlideCanvas";
 import { SlidePlayMode } from "./SlidePlayMode";
 import { applyDeckTheme, buildAiSlide, serializeDeckForAi } from "./slideAi";
+import { getActiveLang, tr, useI18n, type MessageKey } from "@/i18n";
 
-const EL_COLORS = [{ label: "深炭", value: "#14171A" }, { label: "纯白", value: "#FFFFFF" }, { label: "岩灰", value: "#525866" }, { label: "琥珀", value: "#D97706" }, { label: "晴蓝", value: "#2563EB" }, { label: "翠绿", value: "#059669" }, { label: "朱红", value: "#DC2626" }, { label: "靛紫", value: "#7C3AED" }];
-const FILL_COLORS = [{ label: "透明", value: "transparent" }, { label: "精瓷白", value: "#FFFFFF" }, { label: "浅灰", value: "#F8FAFC" }, { label: "浅琥珀", value: "#FEF3C7" }, { label: "浅晴蓝", value: "#EFF6FF" }, { label: "浅翠绿", value: "#ECFDF5" }, { label: "玄武黑", value: "#1F242B" }, { label: "琥珀", value: "#D97706" }, { label: "文档蓝", value: "#2563EB" }];
+const EL_COLOR_SPECS: ReadonlyArray<{ labelKey: MessageKey; value: string }> = [
+  { labelKey: "color.charcoal", value: "#14171A" }, { labelKey: "color.white", value: "#FFFFFF" },
+  { labelKey: "color.slate", value: "#525866" }, { labelKey: "color.amber", value: "#D97706" },
+  { labelKey: "color.blue", value: "#2563EB" }, { labelKey: "color.emerald", value: "#059669" },
+  { labelKey: "color.red", value: "#DC2626" }, { labelKey: "color.purple", value: "#7C3AED" },
+];
+const FILL_COLOR_SPECS: ReadonlyArray<{ labelKey: MessageKey; value: string }> = [
+  { labelKey: "color.transparent", value: "transparent" }, { labelKey: "color.white", value: "#FFFFFF" },
+  { labelKey: "color.lightGray", value: "#F8FAFC" }, { labelKey: "color.lightAmber", value: "#FEF3C7" },
+  { labelKey: "color.lightBlue", value: "#EFF6FF" }, { labelKey: "color.lightGreen", value: "#ECFDF5" },
+  { labelKey: "color.darkGray", value: "#1F242B" }, { labelKey: "color.amber", value: "#D97706" },
+  { labelKey: "color.blue", value: "#2563EB" },
+];
 const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 42, 48, 60];
-const LAYOUTS: Array<[SlideLayoutKind, string]> = [["bullets", "标题 + 要点"], ["title", "标题封面"], ["twoCol", "双栏对比"], ["table", "数据表格"], ["blank", "空白页面"]];
-const SHAPE_ITEMS: Array<[SlideShapeKind, string, typeof Square]> = [["rect", "矩形", Square], ["roundRect", "圆角", Square], ["ellipse", "圆形", Circle], ["rightArrow", "箭头", ArrowRight], ["triangle", "三角", Triangle], ["line", "线条", Minus]];
-const ALIGN_ITEMS = [
-  ["left", "左对齐", AlignStartVertical], ["centerH", "居中", AlignCenterVertical], ["right", "右对齐", AlignEndVertical],
-  ["top", "顶对齐", AlignStartHorizontal], ["centerV", "垂直中", AlignCenterHorizontal], ["bottom", "底对齐", AlignEndHorizontal],
+const LAYOUT_SPECS: ReadonlyArray<[SlideLayoutKind, MessageKey]> = [
+  ["bullets", "slides.layout.bullets"], ["title", "slides.layout.title"],
+  ["twoCol", "slides.layout.twoCol"], ["table", "slides.layout.table"], ["blank", "slides.layout.blank"],
+];
+const SHAPE_SPECS: ReadonlyArray<[SlideShapeKind, MessageKey, typeof Square]> = [
+  ["rect", "slides.shape.rect", Square], ["roundRect", "slides.shape.roundRect", Square],
+  ["ellipse", "slides.shape.ellipse", Circle], ["rightArrow", "slides.shape.rightArrow", ArrowRight],
+  ["triangle", "slides.shape.triangle", Triangle], ["line", "slides.shape.line", Minus],
+];
+const ALIGN_SPECS = [
+  ["left", "slides.align.left", AlignStartVertical], ["centerH", "slides.align.centerH", AlignCenterVertical], ["right", "slides.align.right", AlignEndVertical],
+  ["top", "slides.align.top", AlignStartHorizontal], ["centerV", "slides.align.centerV", AlignCenterHorizontal], ["bottom", "slides.align.bottom", AlignEndHorizontal],
 ] as const;
 
-/** React.memo thumbnail: editing one slide NEVER re-renders sibling thumbnails! */
+/** React.memo thumbnail: editing one slide never re-renders sibling thumbnails. */
 const SlideThumb = memo(function SlideThumb({
   slide, idx, total, width, height, active, onSelect, onMove, onDup, onDel,
 }: {
   slide: LiteSlide; idx: number; total: number; width: number; height: number; active: boolean;
   onSelect: (i: number) => void; onMove: (i: number, d: -1 | 1) => void; onDup: (i: number) => void; onDel: (i: number) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div onClick={() => onSelect(idx)} className={`group relative rounded-mason-md p-1.5 cursor-pointer transition-all ${active ? "bg-mason-sheet ring-[1.5px] ring-slides shadow-sm" : "hover:bg-mason-hover"}`}>
       <div className="flex items-start gap-1.5">
@@ -48,20 +68,24 @@ const SlideThumb = memo(function SlideThumb({
         </div>
       </div>
       <div onClick={(e) => e.stopPropagation()} className="opacity-0 group-hover:opacity-100 absolute top-2 right-2 flex items-center gap-0.5 bg-mason-sheet/95 border border-mason-border rounded-mason-xs p-0.5 shadow-sm transition-opacity">
-        <IconButton label="上移一页" variant="ghost" size="sm" isDisabled={idx === 0} onPress={() => onMove(idx, -1)} className="w-5 h-5"><ArrowUp className="w-3 h-3" /></IconButton>
-        <IconButton label="下移一页" variant="ghost" size="sm" isDisabled={idx === total - 1} onPress={() => onMove(idx, 1)} className="w-5 h-5"><ArrowDown className="w-3 h-3" /></IconButton>
-        <IconButton label="复制页面" variant="ghost" size="sm" onPress={() => onDup(idx)} className="w-5 h-5"><Copy className="w-3 h-3" /></IconButton>
-        <IconButton label="删除页面" variant="ghost" size="sm" isDisabled={total <= 1} onPress={() => onDel(idx)} className="w-5 h-5 hover:text-mason-rose"><Trash2 className="w-3 h-3" /></IconButton>
+        <IconButton label={t("slides.moveUp")} variant="ghost" size="sm" isDisabled={idx === 0} onPress={() => onMove(idx, -1)} className="w-5 h-5"><ArrowUp className="w-3 h-3" /></IconButton>
+        <IconButton label={t("slides.moveDown")} variant="ghost" size="sm" isDisabled={idx === total - 1} onPress={() => onMove(idx, 1)} className="w-5 h-5"><ArrowDown className="w-3 h-3" /></IconButton>
+        <IconButton label={t("slides.duplicateSlide")} variant="ghost" size="sm" onPress={() => onDup(idx)} className="w-5 h-5"><Copy className="w-3 h-3" /></IconButton>
+        <IconButton label={t("slides.deleteSlide")} variant="ghost" size="sm" isDisabled={total <= 1} onPress={() => onDel(idx)} className="w-5 h-5 hover:text-mason-rose"><Trash2 className="w-3 h-3" /></IconButton>
       </div>
     </div>
   );
 });
 
-const createBlankDeck = (): LiteDeck => ({
-  title: "未命名演示", width: DEFAULT_SLIDE_WIDTH, height: DEFAULT_SLIDE_HEIGHT, slides: [createLayoutSlide("title", "#FFFFFF")],
-});
+const createBlankDeck = (): LiteDeck => {
+  const lang = getActiveLang();
+  return { title: tr(lang, "common.untitledDeck"), width: DEFAULT_SLIDE_WIDTH, height: DEFAULT_SLIDE_HEIGHT, slides: [createLayoutSlide("title", "#FFFFFF", lang)] };
+};
 
 export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { initialPath?: string | null; settings: AppSettings; onOpenSettings: () => void }) {
+  const { lang, t } = useI18n();
+  const elColors = useMemo(() => EL_COLOR_SPECS.map((c) => ({ label: t(c.labelKey), value: c.value })), [t]);
+  const fillColors = useMemo(() => FILL_COLOR_SPECS.map((c) => ({ label: t(c.labelKey), value: c.value })), [t]);
   const [deck, setDeck] = useState<LiteDeck>(createBlankDeck);
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -87,7 +111,7 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
   const redoRef = useRef<LiteDeck[]>([]);
   const deckRef = useRef(deck); deckRef.current = deck;
 
-  useDocWindowTitle(deck.title, filePath, dirty, "未命名演示");
+  useDocWindowTitle(deck.title, filePath, dirty, t("common.untitledDeck"));
 
   const currentSlide = deck.slides[activeIndex] ?? deck.slides[0];
   const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
@@ -176,7 +200,7 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
     updateSlide((s) => ({ ...s, elements: [...s.elements, ...copies] })); setSelectedIds(copies.map((c) => c.id)); setEditingId(null);
   }, [selectedEls, deck.width, deck.height, updateSlide]);
 
-  const alignSel = useCallback((dir: (typeof ALIGN_ITEMS)[number][0]) => {
+  const alignSel = useCallback((dir: (typeof ALIGN_SPECS)[number][0]) => {
     if (!selectedEls.length) return;
     const slideB = selectedEls.length === 1;
     const minX = slideB ? 0 : Math.min(...selectedEls.map((e) => e.x)), maxX = slideB ? deck.width : Math.max(...selectedEls.map((e) => e.x + e.w));
@@ -192,10 +216,10 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
 
   const selectSlide = useCallback((i: number) => { setActiveIndex(i); setSelectedIds([]); setEditingId(null); }, []);
   const addSlide = useCallback((layout: SlideLayoutKind = "bullets") => {
-    const fresh = createLayoutSlide(layout, currentSlide?.background || "#FFFFFF");
+    const fresh = createLayoutSlide(layout, currentSlide?.background || "#FFFFFF", lang);
     mutateDeck((p) => { const n = [...p.slides]; n.splice(activeIndex + 1, 0, fresh); return { ...p, slides: n }; });
     selectSlide(activeIndex + 1);
-  }, [activeIndex, currentSlide?.background, mutateDeck, selectSlide]);
+  }, [activeIndex, currentSlide?.background, lang, mutateDeck, selectSlide]);
 
   const dupSlide = useCallback((idx: number) => {
     const src = deckRef.current.slides[idx]; if (!src) return;
@@ -205,25 +229,25 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
   }, [mutateDeck, selectSlide]);
 
   const delSlide = useCallback((idx: number) => {
-    if (deckRef.current.slides.length <= 1) return showToast("至少保留一页幻灯片");
+    if (deckRef.current.slides.length <= 1) return showToast(t("slides.keepOneSlide"));
     mutateDeck((p) => ({ ...p, slides: p.slides.filter((_, i) => i !== idx) }));
     setActiveIndex((c) => Math.min(c, deckRef.current.slides.length - 2)); setSelectedIds([]); setEditingId(null);
-  }, [mutateDeck, showToast]);
+  }, [mutateDeck, showToast, t]);
 
   const moveSlide = useCallback((idx: number, d: -1 | 1) => {
-    const t = idx + d; if (t < 0 || t >= deckRef.current.slides.length) return;
-    mutateDeck((p) => { const n = [...p.slides]; const [x] = n.splice(idx, 1); n.splice(t, 0, x); return { ...p, slides: n }; });
-    setActiveIndex(t);
+    const tIdx = idx + d; if (tIdx < 0 || tIdx >= deckRef.current.slides.length) return;
+    mutateDeck((p) => { const n = [...p.slides]; const [x] = n.splice(idx, 1); n.splice(tIdx, 0, x); return { ...p, slides: n }; });
+    setActiveIndex(tIdx);
   }, [mutateDeck]);
 
   const handleSave = useCallback(async (saveAs = false) => {
     setSaving(true);
     try {
-      const target = saveAs || !filePath ? await pickSaveFile("slides", deckRef.current.title || "未命名演示") : filePath;
+      const target = saveAs || !filePath ? await pickSaveFile("slides", deckRef.current.title || t("common.untitledDeck")) : filePath;
       if (!target) return;
-      await writeDeck(target, deckRef.current); setFilePath(target); await registerWindowFilePath(target); setDirty(false); showToast("已保存 .pptx");
-    } catch (e) { showToast(e instanceof Error ? e.message : "保存失败"); } finally { setSaving(false); }
-  }, [filePath, showToast]);
+      await writeDeck(target, deckRef.current); setFilePath(target); await registerWindowFilePath(target); setDirty(false); showToast(t("slides.savedPptx"));
+    } catch (e) { showToast(t("common.saveFailed", { error: e instanceof Error ? e.message : String(e) })); } finally { setSaving(false); }
+  }, [filePath, showToast, t]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -246,7 +270,7 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
       if (inInp || editingId) return;
       if (meta && k === "z") { e.preventDefault(); e.shiftKey ? handleRedo() : handleUndo(); return; }
       if (meta && k === "a") { e.preventDefault(); setSelectedIds(currentSlide?.elements.map((el) => el.id) ?? []); return; }
-      if (meta && k === "c" && selectedEls.length && currentSlide) { e.preventDefault(); clipRef.current = { slideId: currentSlide.id, elements: structuredClone(selectedEls) }; showToast(`已复制 ${selectedEls.length} 个元素`); return; }
+      if (meta && k === "c" && selectedEls.length && currentSlide) { e.preventDefault(); clipRef.current = { slideId: currentSlide.id, elements: structuredClone(selectedEls) }; showToast(t("slides.copiedEls", { count: selectedEls.length })); return; }
       if (meta && k === "v" && clipRef.current?.elements.length && currentSlide) {
         e.preventDefault();
         const off = clipRef.current.slideId === currentSlide.id ? 20 : 0;
@@ -266,7 +290,7 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isPlaying, editingId, selectedIds, selectedEls, currentSlide, activeIndex, deck.slides.length, deck.width, deck.height, handleSave, handleUndo, handleRedo, dupSel, dupSlide, deleteSel, updateSlide, showToast]);
+  }, [isPlaying, editingId, selectedIds, selectedEls, currentSlide, activeIndex, deck.slides.length, deck.width, deck.height, handleSave, handleUndo, handleRedo, dupSel, dupSlide, deleteSel, updateSlide, showToast, t]);
 
   const executeAiPlan = useCallback((plan: CopilotPlan): string => {
     const bg = currentSlide?.background || "#FFFFFF";
@@ -278,31 +302,31 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
       let next = prev;
       for (const act of plan.actions) {
         if (act.type === "replaceDeck" && act.slides?.length) {
-          const built = act.slides.map((s, i) => buildAiSlide(s, i, act.slides.length, bg));
+          const built = act.slides.map((s, i) => buildAiSlide(s, i, act.slides.length, bg, lang));
           next = { ...next, slides: built };
           nextActive = 0;
-          notes.push(`已生成 ${built.length} 页`);
+          notes.push(t("slides.aiGenerated", { count: built.length }));
         } else if (act.type === "appendSlides" && act.slides?.length) {
           const startAt = next.slides.length;
-          const built = act.slides.map((s, i) => buildAiSlide(s, i, act.slides.length, bg));
+          const built = act.slides.map((s, i) => buildAiSlide(s, i, act.slides.length, bg, lang));
           next = { ...next, slides: [...next.slides, ...built] };
           nextActive = startAt;
-          notes.push(`已追加 ${built.length} 页`);
+          notes.push(t("slides.aiAppended", { count: built.length }));
         } else if (act.type === "updateSlide" && act.slide) {
           const targetIdx = act.slideIndex ? Math.min(Math.max(0, act.slideIndex - 1), next.slides.length - 1) : Math.min(activeIndex, next.slides.length - 1);
           const targetBg = next.slides[targetIdx]?.background || bg;
-          const rebuilt = buildAiSlide(act.slide, targetIdx, next.slides.length, targetBg);
+          const rebuilt = buildAiSlide(act.slide, targetIdx, next.slides.length, targetBg, lang);
           next = { ...next, slides: next.slides.map((s, i) => (i === targetIdx ? rebuilt : s)) };
           nextActive = targetIdx;
-          notes.push(`已优化第 ${targetIdx + 1} 页`);
+          notes.push(t("slides.aiUpdatedSlide", { index: targetIdx + 1 }));
         } else if (act.type === "applyTheme" && act.background) {
           next = applyDeckTheme(next, act);
-          notes.push(`已切换配色「${act.name || act.background}」`);
+          notes.push(t("slides.aiAppliedTheme", { name: act.name || act.background }));
         } else if (act.type === "setNotes" && act.items?.length) {
           const noteMap = new Map(act.items.map((it) => [it.slideIndex - 1, it.notes.trim()]));
           next = { ...next, slides: next.slides.map((s, i) => (noteMap.has(i) ? { ...s, notes: noteMap.get(i) } : s)) };
           revealNotes = true;
-          notes.push(`已写入 ${act.items.length} 页备注`);
+          notes.push(t("slides.aiWroteNotes", { count: act.items.length }));
         }
       }
       return next;
@@ -310,10 +334,10 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
 
     selectSlide(nextActive);
     if (revealNotes) setShowNotes(true);
-    const msg = notes.join(" · ") || "已执行 AI 方案";
+    const msg = notes.join(" · ") || t("copilot.execDone");
     showToast(msg);
     return msg;
-  }, [activeIndex, currentSlide?.background, mutateDeck, selectSlide, showToast]);
+  }, [activeIndex, currentSlide?.background, lang, mutateDeck, selectSlide, showToast, t]);
 
   const effectiveScale = zoomMode === "fit" ? fitScale : zoomMode / 100;
   const isTextLike = selectedEl?.type === "text" || selectedEl?.type === "shape";
@@ -333,114 +357,114 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
         kind="slides" title={deck.title} onTitleChange={(t) => { setDeck((p) => ({ ...p, title: t })); setDirty(true); }} dirty={dirty} toast={toast}
         saving={saving} showAi={showAi} onToggleAi={() => setShowAi((v) => !v)} onSave={() => handleSave(false)} onOpenFile={() => openPickedDocument("any")}
         onPrint={() => { setIsPrinting(true); requestAnimationFrame(() => window.print()); }} onOpenSettings={onOpenSettings}
-        extraActions={<Button size="sm" variant="primary" onPress={() => { setEditingId(null); setIsPlaying(true); }} className="h-7 px-2.5 text-[12px] gap-1"><Play className="w-3 h-3 fill-current" />放映</Button>}
+        extraActions={<Button size="sm" variant="primary" onPress={() => { setEditingId(null); setIsPlaying(true); }} className="h-7 px-2.5 text-[12px] gap-1"><Play className="w-3 h-3 fill-current" />{t("slides.playBtn")}</Button>}
       />
 
-      <Toolbar size="xs" preventFocusOnPress tooltipPlacement="bottom" aria-label="幻灯片编辑工具栏" className="no-print h-10 px-3 border-b border-line bg-panel/90 flex-nowrap overflow-x-auto shrink-0 w-full">
-        <ToolbarGroup ariaLabel="历史记录">
-          <ToolbarButton isIconOnly tooltip="撤销" shortcut={["⌘", "Z"]} onPress={handleUndo}><Undo2 className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="重做" shortcut={["⌘", "⇧", "Z"]} onPress={handleRedo}><Redo2 className="w-3.5 h-3.5" /></ToolbarButton>
+      <Toolbar size="xs" preventFocusOnPress tooltipPlacement="bottom" aria-label={t("slides.toolbarAria")} className="no-print h-10 px-3 border-b border-line bg-panel/90 flex-nowrap overflow-x-auto shrink-0 w-full">
+        <ToolbarGroup ariaLabel={t("word.historyGroup")}>
+          <ToolbarButton isIconOnly tooltip={t("word.undo")} shortcut={["⌘", "Z"]} onPress={handleUndo}><Undo2 className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.redo")} shortcut={["⌘", "⇧", "Z"]} onPress={handleRedo}><Redo2 className="w-3.5 h-3.5" /></ToolbarButton>
         </ToolbarGroup>
 
-        <ToolbarGroup ariaLabel="插入元素">
-          <ToolbarButton isIconOnly tooltip="插入文本框" onPress={() => insertEl({ id: uid("txt"), type: "text", x: 180, y: 190, w: 440, h: 96, text: "双击输入文本", fontSize: 22, color: darkSlide ? "#F8FAFC" : "#14171A" }, true)}><Type className="w-3.5 h-3.5" /></ToolbarButton>
-          <Popover placement="bottom start" offset={6} ariaLabel="插入图形" dialogClassName="p-1.5" trigger={<ToolbarButton isIconOnly ariaLabel="插入图形"><Shapes className="w-3.5 h-3.5" /></ToolbarButton>}>
+        <ToolbarGroup ariaLabel={t("slides.insertGroup")}>
+          <ToolbarButton isIconOnly tooltip={t("slides.insertText")} onPress={() => insertEl({ id: uid("txt"), type: "text", x: 180, y: 190, w: 440, h: 96, text: t("slides.defaultText"), fontSize: 22, color: darkSlide ? "#F8FAFC" : "#14171A" }, true)}><Type className="w-3.5 h-3.5" /></ToolbarButton>
+          <Popover placement="bottom start" offset={6} ariaLabel={t("slides.insertShape")} dialogClassName="p-1.5" trigger={<ToolbarButton isIconOnly ariaLabel={t("slides.insertShape")}><Shapes className="w-3.5 h-3.5" /></ToolbarButton>}>
             {({ close }) => (
               <div className="grid grid-cols-3 gap-1">
-                {SHAPE_ITEMS.map(([sk, lbl, Icon]) => (
+                {SHAPE_SPECS.map(([sk, lblKey, Icon]) => (
                   <Button key={sk} size="sm" variant="ghost" onPress={() => {
                     insertEl(sk === "line" ? { id: uid("shp"), type: "shape", shapeKind: "line", x: 160, y: 268, w: 480, h: 6, stroke: darkSlide ? "#64748B" : "#94A3B8", strokeWidth: 2 }
                       : { id: uid("shp"), type: "shape", shapeKind: sk, x: 340, y: 180, w: sk === "ellipse" || sk === "triangle" ? 180 : 240, h: sk === "rightArrow" ? 84 : sk === "ellipse" || sk === "triangle" ? 180 : 140, fill: darkSlide ? "#1F242B" : "#FEF3C7", stroke: "#D97706", strokeWidth: 2, color: darkSlide ? "#F8FAFC" : "#14171A", fontSize: 16, align: "center" });
                     close();
-                  }} className="h-7 px-2 text-[11.5px] gap-1 justify-start"><Icon className="w-3.5 h-3.5" />{lbl}</Button>
+                  }} className="h-7 px-2 text-[11.5px] gap-1 justify-start"><Icon className="w-3.5 h-3.5" />{t(lblKey)}</Button>
                 ))}
               </div>
             )}
           </Popover>
-          <ToolbarButton isIconOnly tooltip="插入图片" onPress={() => imgInputRef.current?.click()}><ImagePlus className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="插入表格" onPress={() => insertEl({ id: uid("tbl"), type: "table", x: 120, y: 150, w: 720, h: 240, headerRow: true, fontSize: 14, headerBg: darkSlide ? "#27303F" : "#FEF3C7", borderColor: darkSlide ? "#334155" : "#CBD5E1", textColor: darkSlide ? "#F8FAFC" : "#14171A", rows: [["项目", "负责人", "状态"], ["核心功能开发", "研发组", "进行中"], ["视觉与体验走查", "设计组", "已完成"]] })}><Table2 className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("slides.insertImage")} onPress={() => imgInputRef.current?.click()}><ImagePlus className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("slides.insertTable")} onPress={() => insertEl({ id: uid("tbl"), type: "table", x: 120, y: 150, w: 720, h: 240, headerRow: true, fontSize: 14, headerBg: darkSlide ? "#27303F" : "#FEF3C7", borderColor: darkSlide ? "#334155" : "#CBD5E1", textColor: darkSlide ? "#F8FAFC" : "#14171A", rows: [t("slides.tpl.tableHeader").split("|"), t("slides.tpl.tableRow1").split("|"), t("slides.tpl.tableRow2").split("|")] })}><Table2 className="w-3.5 h-3.5" /></ToolbarButton>
         </ToolbarGroup>
 
-        <NativeSelect size="sm" disabled={!selectedEl || selectedEl.type === "image"} value={String(selectedEl && selectedEl.type !== "image" ? selectedEl.fontSize ?? 18 : 18)} onChange={(e) => selectedEl && handleUpdateEl(selectedEl.id, { fontSize: Number(e.target.value) })} className="w-[68px] h-7 text-[11.5px] shrink-0" aria-label="字号">
+        <NativeSelect size="sm" disabled={!selectedEl || selectedEl.type === "image"} value={String(selectedEl && selectedEl.type !== "image" ? selectedEl.fontSize ?? 18 : 18)} onChange={(e) => selectedEl && handleUpdateEl(selectedEl.id, { fontSize: Number(e.target.value) })} className="w-[68px] h-7 text-[11.5px] shrink-0" aria-label={t("word.fontSizeAria")}>
           {FONT_SIZES.map((sz) => <option key={sz} value={String(sz)}>{sz}pt</option>)}
         </NativeSelect>
 
-        <ToggleButtonGroup size="xs" selectionMode="multiple" preventFocusOnPress isDisabled={!isTextLike} aria-label="文字样式" selectedKeys={activeMarks} onSelectionChange={(keys) => {
+        <ToggleButtonGroup size="xs" selectionMode="multiple" preventFocusOnPress isDisabled={!isTextLike} aria-label={t("word.textStyleAria")} selectedKeys={activeMarks} onSelectionChange={(keys) => {
           if (!selectedEl || !isTextLike) return;
           handleUpdateEl(selectedEl.id, selectedEl.type === "text" ? { bold: keys.has("bold") || undefined, italic: keys.has("italic") || undefined, underline: keys.has("underline") || undefined, bullet: keys.has("bullet") || undefined } : { bold: keys.has("bold") || undefined, italic: keys.has("italic") || undefined });
         }}>
-          <ToggleButton id="bold" isIconOnly aria-label="粗体" tooltip="粗体" tooltipPlacement="bottom"><Bold className="w-3.5 h-3.5" /></ToggleButton>
-          <ToggleButton id="italic" isIconOnly aria-label="斜体" tooltip="斜体" tooltipPlacement="bottom"><Italic className="w-3.5 h-3.5" /></ToggleButton>
-          <ToggleButton id="underline" isIconOnly isDisabled={selectedEl?.type !== "text"} aria-label="下划线" tooltip="下划线" tooltipPlacement="bottom"><Underline className="w-3.5 h-3.5" /></ToggleButton>
-          <ToggleButton id="bullet" isIconOnly isDisabled={selectedEl?.type !== "text"} aria-label="项目符号" tooltip="项目符号" tooltipPlacement="bottom"><List className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="bold" isIconOnly aria-label={t("word.bold")} tooltip={t("word.bold")} tooltipPlacement="bottom"><Bold className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="italic" isIconOnly aria-label={t("word.italic")} tooltip={t("word.italic")} tooltipPlacement="bottom"><Italic className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="underline" isIconOnly isDisabled={selectedEl?.type !== "text"} aria-label={t("word.underline")} tooltip={t("word.underline")} tooltipPlacement="bottom"><Underline className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="bullet" isIconOnly isDisabled={selectedEl?.type !== "text"} aria-label={t("slides.bullets")} tooltip={t("slides.bullets")} tooltipPlacement="bottom"><List className="w-3.5 h-3.5" /></ToggleButton>
         </ToggleButtonGroup>
 
-        <SegmentedControl<SlideTextAlign> size="xs" iconOnly preventFocusOnPress value={selectedEl?.type === "text" ? selectedEl.align ?? "left" : selectedEl?.type === "shape" ? selectedEl.align ?? "center" : null} onChange={(align) => selectedEl && isTextLike && handleUpdateEl(selectedEl.id, { align })} ariaLabel="文字对齐" options={[{ id: "left", label: "左对齐", icon: <AlignLeft className="w-3.5 h-3.5" /> }, { id: "center", label: "居中", icon: <AlignCenter className="w-3.5 h-3.5" /> }, { id: "right", label: "右对齐", icon: <AlignRight className="w-3.5 h-3.5" /> }]} />
+        <SegmentedControl<SlideTextAlign> size="xs" iconOnly preventFocusOnPress value={selectedEl?.type === "text" ? selectedEl.align ?? "left" : selectedEl?.type === "shape" ? selectedEl.align ?? "center" : null} onChange={(align) => selectedEl && isTextLike && handleUpdateEl(selectedEl.id, { align })} ariaLabel={t("word.alignAria")} options={[{ id: "left", label: t("word.alignLeft"), icon: <AlignLeft className="w-3.5 h-3.5" /> }, { id: "center", label: t("word.alignCenter"), icon: <AlignCenter className="w-3.5 h-3.5" /> }, { id: "right", label: t("word.alignRight"), icon: <AlignRight className="w-3.5 h-3.5" /> }]} />
 
-        <ToolbarGroup ariaLabel="颜色与填充">
-          <ColorSwatchPopover ariaLabel="文字颜色" icon={<Palette className="w-3.5 h-3.5" />} isDisabled={!selectedEl || selectedEl.type === "image"} colors={EL_COLORS} onPick={(v) => { if (!selectedEl || !v) return; handleUpdateEl(selectedEl.id, selectedEl.type === "table" ? { textColor: v } : selectedEl.type === "shape" && selectedEl.shapeKind === "line" ? { stroke: v } : { color: v }); }} />
-          <ColorSwatchPopover ariaLabel="填充色" icon={<PaintBucket className="w-3.5 h-3.5" />} isDisabled={!selectedEl || selectedEl.type === "image" || (selectedEl.type === "shape" && selectedEl.shapeKind === "line")} colors={FILL_COLORS} onPick={(v) => { if (!selectedEl) return; const clean = v === "transparent" ? undefined : v; handleUpdateEl(selectedEl.id, selectedEl.type === "table" ? { headerBg: clean } : { fill: clean }); }} />
+        <ToolbarGroup ariaLabel={t("sheet.cellColorGroup")}>
+          <ColorSwatchPopover ariaLabel={t("word.textColor")} icon={<Palette className="w-3.5 h-3.5" />} isDisabled={!selectedEl || selectedEl.type === "image"} colors={elColors} onPick={(v) => { if (!selectedEl || !v) return; handleUpdateEl(selectedEl.id, selectedEl.type === "table" ? { textColor: v } : selectedEl.type === "shape" && selectedEl.shapeKind === "line" ? { stroke: v } : { color: v }); }} />
+          <ColorSwatchPopover ariaLabel={t("sheet.fillColor")} icon={<PaintBucket className="w-3.5 h-3.5" />} isDisabled={!selectedEl || selectedEl.type === "image" || (selectedEl.type === "shape" && selectedEl.shapeKind === "line")} colors={fillColors} onPick={(v) => { if (!selectedEl) return; const clean = v === "transparent" ? undefined : v; handleUpdateEl(selectedEl.id, selectedEl.type === "table" ? { headerBg: clean } : { fill: clean }); }} />
         </ToolbarGroup>
 
         {selectedEl?.type === "table" && (
-          <ToolbarGroup ariaLabel="表格行列">
+          <ToolbarGroup ariaLabel={t("word.tableGroup")}>
             {(["addRow", "addCol", "delRow", "delCol"] as const).map((op) => (
-              <ToolbarButton key={op} tooltip={{ addRow: "增加一行", addCol: "增加一列", delRow: "删除末行", delCol: "删除末列" }[op]} onPress={() => {
+              <ToolbarButton key={op} tooltip={{ addRow: t("word.addRowTip"), addCol: t("word.addColTip"), delRow: t("word.delRowTip"), delCol: t("word.delColTip") }[op]} onPress={() => {
                 const rows = selectedEl.rows.map((r) => [...r]);
                 if (op === "addRow") rows.push(Array(rows[0]?.length || 3).fill(""));
                 else if (op === "delRow" && rows.length > 2) rows.pop();
-                else if (op === "addCol") rows.forEach((r, i) => r.push(i === 0 ? `列 ${r.length + 1}` : ""));
+                else if (op === "addCol") rows.forEach((r, i) => r.push(i === 0 ? t("slides.tableCol", { index: r.length + 1 }) : ""));
                 else if (op === "delCol" && (rows[0]?.length ?? 0) > 2) rows.forEach((r) => r.pop());
                 handleUpdateEl(selectedEl.id, { rows });
-              }}>{{ addRow: "+行", addCol: "+列", delRow: "-行", delCol: "-列" }[op]}</ToolbarButton>
+              }}>{{ addRow: t("word.addRowBtn"), addCol: t("word.addColBtn"), delRow: t("word.delRowBtn"), delCol: t("word.delColBtn") }[op]}</ToolbarButton>
             ))}
           </ToolbarGroup>
         )}
 
-        <ToolbarGroup ariaLabel="对齐图层与编辑">
-          <Popover placement="bottom start" offset={6} ariaLabel="元素对齐" dialogClassName="p-1.5" trigger={<ToolbarButton isIconOnly isDisabled={!selectedIds.length} ariaLabel="元素对齐"><AlignCenterHorizontal className="w-3.5 h-3.5" /></ToolbarButton>}>
+        <ToolbarGroup ariaLabel={t("slides.alignGroup")}>
+          <Popover placement="bottom start" offset={6} ariaLabel={t("slides.alignPopover")} dialogClassName="p-1.5" trigger={<ToolbarButton isIconOnly isDisabled={!selectedIds.length} ariaLabel={t("slides.alignPopover")}><AlignCenterHorizontal className="w-3.5 h-3.5" /></ToolbarButton>}>
             {({ close }) => (
               <div className="grid grid-cols-3 gap-1">
-                {ALIGN_ITEMS.map(([dir, lbl, Icon]) => <Button key={dir} size="sm" variant="ghost" onPress={() => { alignSel(dir); close(); }} className="h-7 px-2 text-[11px] gap-1"><Icon className="w-3.5 h-3.5" />{lbl}</Button>)}
+                {ALIGN_SPECS.map(([dir, lblKey, Icon]) => <Button key={dir} size="sm" variant="ghost" onPress={() => { alignSel(dir); close(); }} className="h-7 px-2 text-[11px] gap-1"><Icon className="w-3.5 h-3.5" />{t(lblKey)}</Button>)}
               </div>
             )}
           </Popover>
-          <ToolbarButton isIconOnly isDisabled={!selectedEl} tooltip="上移一层" onPress={() => selectedId && updateSlide((s) => { const i = s.elements.findIndex((e) => e.id === selectedId); if (i < 0 || i === s.elements.length - 1) return s; const n = [...s.elements]; [n[i], n[i + 1]] = [n[i + 1], n[i]]; return { ...s, elements: n }; })}><ArrowUp className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly isDisabled={!selectedEl} tooltip="下移一层" onPress={() => selectedId && updateSlide((s) => { const i = s.elements.findIndex((e) => e.id === selectedId); if (i <= 0) return s; const n = [...s.elements]; [n[i], n[i - 1]] = [n[i - 1], n[i]]; return { ...s, elements: n }; })}><ArrowDown className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly isDisabled={!selectedIds.length} tooltip="复制元素" shortcut={["⌘", "D"]} onPress={dupSel}><Copy className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly isDisabled={!selectedIds.length} tooltip="删除元素" onPress={deleteSel}><Trash2 className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly isDisabled={!selectedEl} tooltip={t("slides.bringForward")} onPress={() => selectedId && updateSlide((s) => { const i = s.elements.findIndex((e) => e.id === selectedId); if (i < 0 || i === s.elements.length - 1) return s; const n = [...s.elements]; [n[i], n[i + 1]] = [n[i + 1], n[i]]; return { ...s, elements: n }; })}><ArrowUp className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly isDisabled={!selectedEl} tooltip={t("slides.sendBackward")} onPress={() => selectedId && updateSlide((s) => { const i = s.elements.findIndex((e) => e.id === selectedId); if (i <= 0) return s; const n = [...s.elements]; [n[i], n[i - 1]] = [n[i - 1], n[i]]; return { ...s, elements: n }; })}><ArrowDown className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly isDisabled={!selectedIds.length} tooltip={t("slides.duplicateEl")} shortcut={["⌘", "D"]} onPress={dupSel}><Copy className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly isDisabled={!selectedIds.length} tooltip={t("slides.deleteEl")} onPress={deleteSel}><Trash2 className="w-3.5 h-3.5" /></ToolbarButton>
         </ToolbarGroup>
 
         <div className="flex-1 min-w-2" />
-        <ToolbarGroup ariaLabel="页面外观与备注">
-          <Popover placement="bottom end" offset={6} ariaLabel="页面背景主题" dialogClassName="p-2.5 w-[216px]" trigger={<ToolbarButton ariaLabel="页面背景"><Layers className="w-3.5 h-3.5" /><span>背景</span></ToolbarButton>}>
+        <ToolbarGroup ariaLabel={t("slides.appearanceGroup")}>
+          <Popover placement="bottom end" offset={6} ariaLabel={t("slides.bgPopover")} dialogClassName="p-2.5 w-[216px]" trigger={<ToolbarButton ariaLabel={t("slides.bgPopover")}><Layers className="w-3.5 h-3.5" /><span>{t("slides.bgBtn")}</span></ToolbarButton>}>
             {({ close }) => (
               <div className="space-y-2">
-                <div className="text-[11px] font-medium text-mason-muted">页面背景</div>
+                <div className="text-[11px] font-medium text-mason-muted">{t("slides.bgPopover")}</div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {SLIDE_BG_PRESETS.map((p) => (
                     <button key={p.id} type="button" onClick={() => { updateSlide((s) => ({ ...s, background: p.bg })); close(); }} className={`rounded-mason-sm p-1.5 border text-left cursor-pointer transition-all ${(currentSlide?.background || "#FFFFFF").toUpperCase() === p.bg ? "border-slides ring-1 ring-slides" : "border-mason-border hover:border-mason-border-strong"}`}>
                       <div className="h-7 rounded-[4px] border border-black/10 mb-1" style={{ backgroundColor: p.bg }} />
-                      <div className="text-[10.5px] text-mason-ink truncate">{p.label}</div>
+                      <div className="text-[10.5px] text-mason-ink truncate">{t(p.labelKey)}</div>
                     </button>
                   ))}
                 </div>
-                <Button size="sm" variant="secondary" onPress={() => { const bg = currentSlide?.background || "#FFFFFF"; mutateDeck((p) => ({ ...p, slides: p.slides.map((s) => ({ ...s, background: bg })) })); showToast("已将背景应用到全部页面"); close(); }} className="w-full h-7 text-[11px]">应用到全部页面</Button>
+                <Button size="sm" variant="secondary" onPress={() => { const bg = currentSlide?.background || "#FFFFFF"; mutateDeck((p) => ({ ...p, slides: p.slides.map((s) => ({ ...s, background: bg })) })); showToast(t("slides.bgAppliedAll")); close(); }} className="w-full h-7 text-[11px]">{t("slides.applyAllBg")}</Button>
               </div>
             )}
           </Popover>
-          <ToolbarButton isIconOnly isActive={showNotes} tooltip="演讲者备注" onPress={() => setShowNotes((v) => !v)}><StickyNote className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly isActive={showNotes} tooltip={t("slides.notesTip")} onPress={() => setShowNotes((v) => !v)}><StickyNote className="w-3.5 h-3.5" /></ToolbarButton>
         </ToolbarGroup>
 
-        <NativeSelect size="sm" value={zoomMode === "fit" ? "fit" : String(zoomMode)} onChange={(e) => setZoomMode(e.target.value === "fit" ? "fit" : Number(e.target.value))} className="w-[78px] h-7 text-[11.5px] shrink-0" aria-label="画布缩放">
-          <option value="fit">自适应</option><option value="65">65%</option><option value="85">85%</option><option value="100">100%</option><option value="125">125%</option>
+        <NativeSelect size="sm" value={zoomMode === "fit" ? "fit" : String(zoomMode)} onChange={(e) => setZoomMode(e.target.value === "fit" ? "fit" : Number(e.target.value))} className="w-[78px] h-7 text-[11.5px] shrink-0" aria-label={t("slides.zoomAria")}>
+          <option value="fit">{t("slides.zoomFit")}</option><option value="65">65%</option><option value="85">85%</option><option value="100">100%</option><option value="125">125%</option>
         </NativeSelect>
       </Toolbar>
 
       <div className="no-print flex-1 min-h-0 flex relative overflow-hidden">
         <aside className="w-[216px] shrink-0 border-r border-mason-border bg-mason-rail flex flex-col">
           <div className="px-3 py-2 border-b border-mason-divider flex items-center justify-between">
-            <span className="text-[11.5px] font-medium text-mason-muted">幻灯片</span>
+            <span className="text-[11.5px] font-medium text-mason-muted">{t("slides.railTitle")}</span>
             <Badge tone="neutral" mono>{deck.slides.length}</Badge>
           </div>
           <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-2">
@@ -449,16 +473,16 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
             ))}
           </div>
           <div className="p-2.5 border-t border-mason-divider flex items-center gap-1.5">
-            <Button size="sm" variant="secondary" onPress={() => addSlide("bullets")} className="flex-1 h-8 text-[12px] gap-1"><Plus className="w-3.5 h-3.5" />新建页面</Button>
-            <Popover placement="top end" offset={6} ariaLabel="选择页面版式" dialogClassName="p-1.5 w-[136px]" trigger={<Button size="sm" isIconOnly variant="secondary" aria-label="选择版式" className="h-8 w-8"><Columns2 className="w-3.5 h-3.5" /></Button>}>
-              {({ close }) => <div className="flex flex-col gap-0.5">{LAYOUTS.map(([id, lbl]) => <Button key={id} size="sm" variant="ghost" onPress={() => { addSlide(id); close(); }} className="justify-start h-7 px-2 text-[11.5px] w-full">{lbl}</Button>)}</div>}
+            <Button size="sm" variant="secondary" onPress={() => addSlide("bullets")} className="flex-1 h-8 text-[12px] gap-1"><Plus className="w-3.5 h-3.5" />{t("slides.newSlide")}</Button>
+            <Popover placement="top end" offset={6} ariaLabel={t("slides.pickLayout")} dialogClassName="p-1.5 w-[144px]" trigger={<Button size="sm" isIconOnly variant="secondary" aria-label={t("slides.pickLayout")} className="h-8 w-8"><Columns2 className="w-3.5 h-3.5" /></Button>}>
+              {({ close }) => <div className="flex flex-col gap-0.5">{LAYOUT_SPECS.map(([id, lblKey]) => <Button key={id} size="sm" variant="ghost" onPress={() => { addSlide(id); close(); }} className="justify-start h-7 px-2 text-[11.5px] w-full">{t(lblKey)}</Button>)}</div>}
             </Popover>
           </div>
         </aside>
 
         <main className={`flex-1 min-w-0 flex flex-col bg-mason-canvas relative overflow-hidden transition-[margin] duration-200 ${showAi ? "mr-[332px]" : ""}`}>
-          {loading ? <div className="flex-1 flex items-center justify-center text-[13px] text-mason-muted">正在解析 .pptx …</div> : loadError ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center px-6"><div className="text-[14px] font-semibold text-mason-ink">打开失败</div><div className="text-[12px] text-mason-muted font-mason-mono max-w-[420px]">{loadError}</div></div>
+          {loading ? <div className="flex-1 flex items-center justify-center text-[13px] text-mason-muted">{t("slides.loading")}</div> : loadError ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center px-6"><div className="text-[14px] font-semibold text-mason-ink">{t("common.openFailed")}</div><div className="text-[12px] text-mason-muted font-mason-mono max-w-[420px]">{loadError}</div></div>
           ) : (
             <div ref={stageVpRef} onPointerDown={() => { setSelectedIds([]); setEditingId(null); }} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { const f = Array.from(e.dataTransfer.files).find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); insertImageFile(f); } }} className="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
               {currentSlide && (
@@ -473,29 +497,29 @@ export function SlidesEditorWindow({ initialPath, settings, onOpenSettings }: { 
             {showNotes && currentSlide && (
               <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 108, opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.16, ease: masonEaseOut }} className="border-t border-mason-border bg-mason-sheet shrink-0 overflow-hidden flex flex-col">
                 <div className="px-3.5 pt-2 pb-1 flex items-center justify-between text-[11px] text-mason-muted">
-                  <span>第 {activeIndex + 1} 页 · 演讲者备注</span><span className="font-mason-mono">放映时按 N 查看</span>
+                  <span>{t("slides.notesHeader", { index: activeIndex + 1 })}</span><span className="font-mason-mono">{t("slides.notesShortcutHint")}</span>
                 </div>
-                <textarea value={currentSlide.notes ?? ""} onChange={(e) => updateSlide((s) => ({ ...s, notes: e.target.value }), false)} placeholder="在此记录这一页的讲解要点…" className="flex-1 px-3.5 pb-2.5 bg-transparent resize-none text-[12.5px] text-mason-ink placeholder:text-mason-placeholder focus:outline-none select-text" />
+                <textarea value={currentSlide.notes ?? ""} onChange={(e) => updateSlide((s) => ({ ...s, notes: e.target.value }), false)} placeholder={t("slides.notesPlaceholder")} className="flex-1 px-3.5 pb-2.5 bg-transparent resize-none text-[12.5px] text-mason-ink placeholder:text-mason-placeholder focus:outline-none select-text" />
               </motion.div>
             )}
           </AnimatePresence>
         </main>
 
         <AiSidebar
-          isOpen={showAi} onClose={() => setShowAi(false)} mode="slides" config={settings.ai} contextBadge={`第 ${activeIndex + 1}/${deck.slides.length} 页`}
+          isOpen={showAi} onClose={() => setShowAi(false)} mode="slides" config={settings.ai} contextBadge={t("slides.contextBadge", { current: activeIndex + 1, total: deck.slides.length })}
           getContextPrompt={() => serializeDeckForAi(deckRef.current, activeIndex)} onOpenSettings={onOpenSettings} slideBg={currentSlide?.background || "#FFFFFF"}
           onExecutePlan={executeAiPlan}
-          onReplaceDeckSlides={(slides) => { if (!slides.length) return; mutateDeck((p) => ({ ...p, slides })); selectSlide(0); showToast(`已生成 ${slides.length} 页幻灯片`); }}
-          onAppendSlides={(slides) => { if (!slides.length) return; const at = deckRef.current.slides.length; mutateDeck((p) => ({ ...p, slides: [...p.slides, ...slides] })); selectSlide(at); showToast(`已追加 ${slides.length} 页幻灯片`); }}
-          onApplySlideNotes={(notes) => { updateSlide((s) => ({ ...s, notes: notes.trim() })); setShowNotes(true); showToast("已写入当前页演讲稿"); }}
+          onReplaceDeckSlides={(slides) => { if (!slides.length) return; mutateDeck((p) => ({ ...p, slides })); selectSlide(0); showToast(t("slides.aiGenerated", { count: slides.length })); }}
+          onAppendSlides={(slides) => { if (!slides.length) return; const at = deckRef.current.slides.length; mutateDeck((p) => ({ ...p, slides: [...p.slides, ...slides] })); selectSlide(at); showToast(t("slides.aiAppended", { count: slides.length })); }}
+          onApplySlideNotes={(notes) => { updateSlide((s) => ({ ...s, notes: notes.trim() })); setShowNotes(true); showToast(t("slides.aiWroteCurrentNotes")); }}
         />
       </div>
 
       <footer className="no-print h-7 px-3 border-t border-line bg-panel flex items-center justify-between text-[11px] text-mason-muted font-mason-mono shrink-0">
         <div className="flex items-center gap-3 tabular-nums">
-          <span>第 {activeIndex + 1} / {deck.slides.length} 页</span>
+          <span>{t("slides.footerIndex", { current: activeIndex + 1, total: deck.slides.length })}</span>
           <span>{Math.round(deck.width)} × {Math.round(deck.height)}</span>
-          {selectedIds.length > 1 ? <span className="text-mason-body">已多选 {selectedIds.length} 个元素</span>
+          {selectedIds.length > 1 ? <span className="text-mason-body">{t("slides.multiSelected", { count: selectedIds.length })}</span>
             : selectedEl ? <span className="text-mason-body">x:{Math.round(selectedEl.x)} y:{Math.round(selectedEl.y)} w:{Math.round(selectedEl.w)} h:{Math.round(selectedEl.h)}{selectedEl.rotation ? ` ${Math.round(selectedEl.rotation)}°` : ""}</span> : null}
         </div>
         <div className="flex items-center gap-3 tabular-nums"><span>{Math.round(effectiveScale * 100)}%</span><span>.pptx</span></div>

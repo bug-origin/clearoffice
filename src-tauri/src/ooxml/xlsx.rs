@@ -268,11 +268,11 @@ fn parse_worksheet(xml: &str, name: String, idx: usize, shared_strings: &[String
 }
 
 pub fn read_xlsx(path: &Path, title: &str) -> Result<LiteWorkbook, String> {
-    let file = File::open(path).map_err(|e| format!("无法打开 XLSX 文件: {e}"))?;
-    let mut archive = ZipArchive::new(file).map_err(|e| format!("无效的 XLSX 压缩包: {e}"))?;
+    let file = File::open(path).map_err(|e| format!("Failed to open XLSX file: {e}"))?;
+    let mut archive = ZipArchive::new(file).map_err(|e| format!("Invalid XLSX archive: {e}"))?;
     let shared_strings = read_zip_string(&mut archive, "xl/sharedStrings.xml").map(|s| parse_shared_strings(&s)).unwrap_or_default();
     let styles = read_zip_string(&mut archive, "xl/styles.xml").map(|s| parse_styles(&s)).unwrap_or_default();
-    let wb_xml = read_zip_string(&mut archive, "xl/workbook.xml").ok_or_else(|| "XLSX 中缺少 xl/workbook.xml".to_string())?;
+    let wb_xml = read_zip_string(&mut archive, "xl/workbook.xml").ok_or_else(|| "Missing xl/workbook.xml in XLSX".to_string())?;
     let rels = read_zip_string(&mut archive, "xl/_rels/workbook.xml.rels").map(|s| parse_rels(&s)).unwrap_or_default();
 
     let mut sheets = Vec::new();
@@ -291,7 +291,7 @@ pub fn read_xlsx(path: &Path, title: &str) -> Result<LiteWorkbook, String> {
 }
 
 pub fn write_xlsx(path: &Path, wb: &LiteWorkbook) -> Result<(), String> {
-    let file = File::create(path).map_err(|e| format!("无法创建 XLSX 文件: {e}"))?;
+    let file = File::create(path).map_err(|e| format!("Failed to create XLSX file: {e}"))?;
     let mut zip = ZipWriter::new(file);
     let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
@@ -488,7 +488,7 @@ pub fn write_xlsx(path: &Path, wb: &LiteWorkbook) -> Result<(), String> {
     for (i, sxml) in sheet_xmls.iter().enumerate() {
         write_zip_entry(&mut zip, &format!("xl/worksheets/sheet{}.xml", i + 1), sxml.as_bytes(), opts)?;
     }
-    zip.finish().map_err(|e| format!("完成 XLSX 打包失败: {e}"))?;
+    zip.finish().map_err(|e| format!("Failed to finalize XLSX archive: {e}"))?;
     Ok(())
 }
 
@@ -559,28 +559,28 @@ mod tests {
     #[test]
     fn xlsx_roundtrip_preserves_values_formulas_styles_and_sheets() {
         let mut cells = HashMap::new();
-        cells.insert("0,0".into(), CellData { raw: "项目".into(), style: Some(CellStyle { bold: Some(true), bg: Some("#E6F4EE".into()), align: Some("center".into()), ..Default::default() }) });
-        cells.insert("0,1".into(), CellData { raw: "金额".into(), style: None });
-        cells.insert("1,0".into(), CellData { raw: "服务器".into(), style: None });
+        cells.insert("0,0".into(), CellData { raw: "Item".into(), style: Some(CellStyle { bold: Some(true), bg: Some("#E6F4EE".into()), align: Some("center".into()), ..Default::default() }) });
+        cells.insert("0,1".into(), CellData { raw: "Amount".into(), style: None });
+        cells.insert("1,0".into(), CellData { raw: "Server".into(), style: None });
         cells.insert("1,1".into(), CellData { raw: "1200".into(), style: Some(CellStyle { format: Some("currency".into()), ..Default::default() }) });
-        cells.insert("2,0".into(), CellData { raw: "合计".into(), style: None });
+        cells.insert("2,0".into(), CellData { raw: "Total".into(), style: None });
         cells.insert("2,1".into(), CellData { raw: "=SUM(B2:B2)".into(), style: Some(CellStyle { bold: Some(true), color: Some("#0F8A5F".into()), ..Default::default() }) });
         let wb = LiteWorkbook {
-            title: "预算表".into(), active_sheet_index: 0,
+            title: "Budget".into(), active_sheet_index: 0,
             sheets: vec![
-                SheetTab { id: "sheet-1".into(), name: "Q1预算".into(), cells, col_widths: HashMap::from([(0, 160)]), row_heights: HashMap::new(), frozen_rows: Some(1), frozen_cols: None, merges: Some(vec![MergeRange { r1: 4, c1: 0, r2: 4, c2: 2 }]) },
-                SheetTab { id: "sheet-2".into(), name: "说明".into(), cells: HashMap::new(), col_widths: HashMap::new(), row_heights: HashMap::new(), frozen_rows: None, frozen_cols: None, merges: None },
+                SheetTab { id: "sheet-1".into(), name: "Q1 Budget".into(), cells, col_widths: HashMap::from([(0, 160)]), row_heights: HashMap::new(), frozen_rows: Some(1), frozen_cols: None, merges: Some(vec![MergeRange { r1: 4, c1: 0, r2: 4, c2: 2 }]) },
+                SheetTab { id: "sheet-2".into(), name: "Notes".into(), cells: HashMap::new(), col_widths: HashMap::new(), row_heights: HashMap::new(), frozen_rows: None, frozen_cols: None, merges: None },
             ],
         };
         let tmp = std::env::temp_dir().join("clearoffice_test_roundtrip.xlsx");
         write_xlsx(&tmp, &wb).expect("write_xlsx");
-        let loaded = read_xlsx(&tmp, "预算表").expect("read_xlsx");
+        let loaded = read_xlsx(&tmp, "Budget").expect("read_xlsx");
         let _ = std::fs::remove_file(&tmp);
 
         assert_eq!(loaded.sheets.len(), 2);
-        assert_eq!(loaded.sheets[0].name, "Q1预算");
+        assert_eq!(loaded.sheets[0].name, "Q1 Budget");
         assert_eq!(loaded.sheets[0].frozen_rows, Some(1));
-        assert_eq!(loaded.sheets[0].cells["0,0"].raw, "项目");
+        assert_eq!(loaded.sheets[0].cells["0,0"].raw, "Item");
         assert_eq!(loaded.sheets[0].cells["0,0"].style.as_ref().unwrap().bold, Some(true));
         assert_eq!(loaded.sheets[0].cells["0,0"].style.as_ref().unwrap().bg.as_deref(), Some("#E6F4EE"));
         assert_eq!(loaded.sheets[0].cells["1,1"].raw, "1200");

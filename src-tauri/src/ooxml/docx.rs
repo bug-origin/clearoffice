@@ -72,8 +72,8 @@ fn parse_numbering_ordered(xml: &str) -> HashMap<String, bool> {
 }
 
 pub fn read_docx(path: &Path, title: &str) -> Result<LiteDoc, String> {
-    let file = File::open(path).map_err(|e| format!("无法打开 DOCX 文件: {e}"))?;
-    let mut archive = ZipArchive::new(file).map_err(|e| format!("无效的 DOCX 压缩包: {e}"))?;
+    let file = File::open(path).map_err(|e| format!("Failed to open DOCX file: {e}"))?;
+    let mut archive = ZipArchive::new(file).map_err(|e| format!("Invalid DOCX archive: {e}"))?;
     let rels = read_zip_string(&mut archive, "word/_rels/document.xml.rels").map(|s| parse_rels(&s)).unwrap_or_default();
     let numbering_map = read_zip_string(&mut archive, "word/numbering.xml").map(|s| parse_numbering_ordered(&s)).unwrap_or_default();
 
@@ -89,7 +89,7 @@ pub fn read_docx(path: &Path, title: &str) -> Result<LiteDoc, String> {
         }
     }
 
-    let doc_xml = read_zip_string(&mut archive, "word/document.xml").ok_or_else(|| "DOCX 中缺少 word/document.xml".to_string())?;
+    let doc_xml = read_zip_string(&mut archive, "word/document.xml").ok_or_else(|| "Missing word/document.xml in DOCX".to_string())?;
     Ok(LiteDoc { title: title.to_string(), blocks: parse_document_xml(&doc_xml, &rels, &numbering_map, &media_data_urls) })
 }
 
@@ -280,7 +280,7 @@ fn write_runs_xml(out: &mut String, runs: &[TextRun], rels: &mut Vec<(String, St
 }
 
 pub fn write_docx(path: &Path, doc: &LiteDoc) -> Result<(), String> {
-    let file = File::create(path).map_err(|e| format!("无法创建 DOCX 文件: {e}"))?;
+    let file = File::create(path).map_err(|e| format!("Failed to create DOCX file: {e}"))?;
     let mut zip = ZipWriter::new(file);
     let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
@@ -386,7 +386,7 @@ pub fn write_docx(path: &Path, doc: &LiteDoc) -> Result<(), String> {
     for (name, bytes) in media_files {
         write_zip_entry(&mut zip, &name, &bytes, opts)?;
     }
-    zip.finish().map_err(|e| format!("完成 DOCX 打包失败: {e}"))?;
+    zip.finish().map_err(|e| format!("Failed to finalize DOCX archive: {e}"))?;
     Ok(())
 }
 
@@ -540,25 +540,25 @@ mod tests {
     #[test]
     fn docx_roundtrip_preserves_structure_and_formatting() {
         let original = LiteDoc {
-            title: "测试文档".into(),
+            title: "Test Document".into(),
             blocks: vec![
-                DocBlock::Heading { id: "1".into(), level: 1, align: Some("center".into()), runs: vec![TextRun::plain("ClearOffice 轻办公")] },
+                DocBlock::Heading { id: "1".into(), level: 1, align: Some("center".into()), runs: vec![TextRun::plain("ClearOffice Lightweight Suite")] },
                 DocBlock::Paragraph {
                     id: "2".into(), align: None,
                     runs: vec![
-                        TextRun::plain("支持 "),
-                        TextRun { bold: Some(true), color: Some("#1D5CE5".into()), ..TextRun::plain("加粗蓝字") },
-                        TextRun::plain(" 与 "),
-                        TextRun { italic: Some(true), underline: Some(true), ..TextRun::plain("斜体下划线") },
+                        TextRun::plain("Supports "),
+                        TextRun { bold: Some(true), color: Some("#1D5CE5".into()), ..TextRun::plain("bold blue text") },
+                        TextRun::plain(" and "),
+                        TextRun { italic: Some(true), underline: Some(true), ..TextRun::plain("italic underline") },
                     ],
                 },
-                DocBlock::List { id: "3".into(), ordered: true, items: vec![vec![TextRun::plain("第一项")], vec![TextRun::plain("第二项")]] },
-                DocBlock::Table { id: "4".into(), rows: vec![vec![vec![TextRun::plain("项目")], vec![TextRun::plain("状态")]], vec![vec![TextRun::plain("Word")], vec![TextRun::plain("就绪")]]] },
+                DocBlock::List { id: "3".into(), ordered: true, items: vec![vec![TextRun::plain("First item")], vec![TextRun::plain("Second item")]] },
+                DocBlock::Table { id: "4".into(), rows: vec![vec![vec![TextRun::plain("Item")], vec![TextRun::plain("Status")]], vec![vec![TextRun::plain("Word")], vec![TextRun::plain("Ready")]]] },
             ],
         };
         let tmp = std::env::temp_dir().join("clearoffice_test_roundtrip.docx");
         write_docx(&tmp, &original).expect("write_docx");
-        let loaded = read_docx(&tmp, "测试文档").expect("read_docx");
+        let loaded = read_docx(&tmp, "Test Document").expect("read_docx");
         let _ = std::fs::remove_file(&tmp);
 
         assert_eq!(loaded.blocks.len(), 4);
@@ -566,7 +566,7 @@ mod tests {
             DocBlock::Heading { level, align, runs, .. } => {
                 assert_eq!(*level, 1);
                 assert_eq!(align.as_deref(), Some("center"));
-                assert_eq!(runs[0].text, "ClearOffice 轻办公");
+                assert_eq!(runs[0].text, "ClearOffice Lightweight Suite");
             }
             other => panic!("expected heading, got {other:?}"),
         }
@@ -580,11 +580,11 @@ mod tests {
             other => panic!("expected paragraph, got {other:?}"),
         }
         match &loaded.blocks[2] {
-            DocBlock::List { ordered, items, .. } => { assert!(*ordered); assert_eq!(items.len(), 2); assert_eq!(items[0][0].text, "第一项"); }
+            DocBlock::List { ordered, items, .. } => { assert!(*ordered); assert_eq!(items.len(), 2); assert_eq!(items[0][0].text, "First item"); }
             other => panic!("expected list, got {other:?}"),
         }
         match &loaded.blocks[3] {
-            DocBlock::Table { rows, .. } => { assert_eq!(rows.len(), 2); assert_eq!(rows[1][1][0].text, "就绪"); }
+            DocBlock::Table { rows, .. } => { assert_eq!(rows.len(), 2); assert_eq!(rows[1][1][0].text, "Ready"); }
             other => panic!("expected table, got {other:?}"),
         }
     }

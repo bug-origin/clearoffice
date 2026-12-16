@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { isDarkColor, type LiteSlide, type SlideElement, type SlideShapeElement, type SlideTableElement, type SlideTextElement } from "@/types/slides";
+import { useI18n } from "@/i18n";
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 const HANDLES: Array<{ k: ResizeHandle; cls: string; cur: string }> = [
@@ -93,6 +94,7 @@ export const SlideStage = memo(function SlideStage({
   slide, width, height, scale, interactive = false, selectedIds = [], editingId = null,
   onSelectIds, onStartEdit, onEndEdit, onUpdateElement, onCommitElements, className = "",
 }: SlideStageProps) {
+  const { t } = useI18n();
   const bg = slide.background || "#FFFFFF", dark = isDarkColor(bg);
   const ink = dark ? "#F8FAFC" : "#14171A", border = dark ? "#334155" : "#CBD5E1";
 
@@ -263,13 +265,13 @@ export const SlideStage = memo(function SlideStage({
                 </div>
               ) : renderShape(el, ink))}
 
-              {el.type === "image" && <img src={el.dataUrl} alt={el.alt ?? "图片"} draggable={false} className="w-full h-full object-cover block" style={{ borderRadius: el.borderRadius ? `${el.borderRadius}px` : undefined }} />}
+              {el.type === "image" && <img src={el.dataUrl} alt={el.alt ?? t("slides.imageAlt")} draggable={false} className="w-full h-full object-cover block" style={{ borderRadius: el.borderRadius ? `${el.borderRadius}px` : undefined }} />}
 
               {el.type === "table" && <SlideTable el={el} ink={ink} border={border} interactive={interactive} selected={isSel} onCell={(r, c, v) => onUpdateElement?.(el.id, { rows: el.rows.map((row, ri) => (ri === r ? row.map((cell, ci) => (ci === c ? v : cell)) : row)) }, true)} />}
 
               {isSole && !isEd && (
                 <>
-                  <div onPointerDown={(e) => startRotate(e, el)} onPointerMove={onMove} onPointerUp={onUp} title="拖拽旋转（按住 Shift 以 15° 吸附）" className="absolute -top-7 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-[2px] border-slides shadow-sm cursor-grab active:cursor-grabbing z-20">
+                  <div onPointerDown={(e) => startRotate(e, el)} onPointerMove={onMove} onPointerUp={onUp} title={t("slides.rotateHint")} className="absolute -top-7 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-[2px] border-slides shadow-sm cursor-grab active:cursor-grabbing z-20">
                     <div className="absolute top-full left-1/2 -translate-x-1/2 w-[1.5px] h-4 bg-slides pointer-events-none" />
                   </div>
                   {HANDLES.map((h) => <div key={h.k} onPointerDown={(e) => startResize(e, el, h.k)} onPointerMove={onMove} onPointerUp={onUp} style={{ cursor: h.cur }} className={`absolute ${h.cls} w-3 h-3 rounded-full bg-white border-[2px] border-slides shadow-sm z-20`} />)}

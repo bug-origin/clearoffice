@@ -1,7 +1,9 @@
+import type { AppLanguage } from "@/types/app";
 import type { CellStyle, LiteWorkbook, SheetSelectionInfo } from "@/types/sheet";
 import type { RawAiSlide } from "@/editors/slides/slideAi";
 import { WorkbookEvaluator, cellKey, colToLetters, formatCoord } from "@/editors/sheet/formula";
 import { domToLiteDoc } from "@/editors/word/codec";
+import { getActiveLang, tr, type MessageKey } from "@/i18n";
 
 export type CopilotMode = "word" | "sheet" | "slides";
 
@@ -44,104 +46,100 @@ export interface QuickPrompt {
   prompt: string;
 }
 
-export function getQuickPrompts(mode: CopilotMode, hasSelection = false): QuickPrompt[] {
+export function getQuickPrompts(
+  mode: CopilotMode,
+  hasSelection = false,
+  lang: AppLanguage = getActiveLang()
+): QuickPrompt[] {
+  const pick = (ids: string[]) =>
+    ids.map((id) => ({
+      label: tr(lang, `qp.${mode}.${id}.label` as MessageKey),
+      desc: tr(lang, `qp.${mode}.${id}.desc` as MessageKey),
+      prompt: tr(lang, `qp.${mode}.${id}.prompt` as MessageKey),
+    }));
   if (mode === "word") {
-    return hasSelection
-      ? [
-          { label: "深度润色", desc: "保留原意并提升专业度", prompt: "请深度润色我当前选中的文本，提升清晰度与逻辑流畅度，直接给出对比说明并通过 replaceSelection 返回改写后的正文。" },
-          { label: "精简提炼", desc: "压缩冗余，直击重点", prompt: "请将我当前选中的文本精简压缩 30%–50%，保留全部关键信息，通过 replaceSelection 返回结果。" },
-          { label: "地道翻译", desc: "中英自动互译", prompt: "请将我当前选中的文本翻译为自然地道的英文（如原文为英文则译为中文），通过 replaceSelection 返回译文。" },
-          { label: "转为表格", desc: "提炼结构化对照表", prompt: "请将我当前选中的文本整理为清晰的 Markdown 表格，通过 replaceSelection 替换。" },
-        ]
-      : [
-          { label: "全篇纠错校对", desc: "错别字 / 语病 / 术语统一", prompt: "请仔细通读全篇文档，找出错别字、语病、标点问题和术语不统一之处，给出简明清单，并通过 replaceText 动作提供精确的一键修正对。" },
-          { label: "提炼摘要+待办", desc: "核心结论与可执行清单", prompt: "请提炼全文核心结论（3 条）及可落地的行动待办（使用 ☐ 清单格式），并通过 insertAtCursor（position 设为 top）让我一键插入到文档开头。" },
-          { label: "结构化重写", desc: "标题分层 + 表格 + 要点", prompt: "请保留文档全部事实与数据，将其重新组织为层次清晰的正式文档（含分级标题、要点列表或对比表格），通过 replaceDocument 提供一键更新。" },
-          { label: "续写下一章", desc: "顺接语境自然拓展", prompt: "请基于全文逻辑与语气，自然续写下一节最有价值的实质内容（不要空话），通过 insertAtCursor（position 设为 end）提供一键追加。" },
-        ];
+    return pick(hasSelection ? ["polish", "concise", "translate", "toTable"] : ["proofread", "summary", "restructure", "continue"]);
   }
   if (mode === "sheet") {
-    return [
-      { label: "诊断并修复", desc: "查公式错 / 异常值并标红", prompt: "请深度诊断当前工作表：检查公式错误、异常离群值、缺失项和口径问题，用简明要点说明，并给出可直接执行的修复方案（setCells 修复错误 + setStyles 高亮异常项）。" },
-      { label: "补全公式列", desc: "自动写动态公式与格式", prompt: "请根据当前表头和数据逻辑，判断最缺失或最有价值的衍生计算列（如合计/差额/占比/增长率/状态评级），使用 setCells 填入动态 Excel 公式（严禁写死计算结果），并用 setStyles 设好数字/货币/百分比格式。" },
-      { label: "生成汇总看板", desc: "新建汇总表 + 动态公式", prompt: "请基于当前数据新建一张「汇总分析」工作表（使用 addSheet），包含分类汇总指标（尽量使用 SUMIF / COUNTIF / AVERAGEIF / SUM 等动态跨表公式）、加粗表头样式，并顺便生成一个最直观的图表（createChart）。" },
-      { label: "深度洞察出图", desc: "业务结论 + 可视化图表", prompt: "请结合全表统计画像给出 3 条有业务价值的深度洞察与建议，同时通过 createChart 生成最适合呈现核心趋势或对比的图表（bar/line/pie）。" },
-    ];
+    return pick(["audit", "formulas", "dashboard", "insights"]);
   }
-  return [
-    { label: "生成完整 PPT", desc: "6 页含 KPI 卡片与表格", prompt: "请围绕当前演示主题，规划并生成一套 6 页高质量完整演示文稿（涵盖 cover 封面、metrics 核心指标卡、bullets 核心洞察、twoCol 双栏对比、table 关键数据表、closing 总结），每页附带自然口语化演讲备注，通过 replaceDeck 输出。" },
-    { label: "优化当前页", desc: "精简文字，升级高密度版式", prompt: "请审视当前正在编辑的这一页幻灯片，删去冗余长句，升级为更有视觉层次的版式（如 metrics 指标卡 / twoCol 双栏 / 精炼 bullets / table），通过 updateSlide 原地优化当前页。" },
-    { label: "升级全套配色", desc: "AI 统一专业视觉主题", prompt: "请结合本演示文稿的主题气质，设计一套高级协调的视觉配色方案（背景、主文字、次文字、强调色、卡片底色、边框色），简述设计理由并通过 applyTheme 一键应用到全部页面。" },
-    { label: "全套演讲稿", desc: "批量写入每页口语备注", prompt: "请为整套演示文稿的每一页撰写自然流畅、承上启下的演讲者备注（每页 80–120 字），通过 setNotes 一次性批量写入全部页面。" },
-  ];
+  return pick(["deck", "upgrade", "theme", "notes"]);
 }
 
-export function buildSystemPrompt(mode: CopilotMode, context: string): string {
+export function buildSystemPrompt(
+  mode: CopilotMode,
+  context: string,
+  lang: AppLanguage = getActiveLang()
+): string {
+  const replyLangRule =
+    lang === "zh"
+      ? "1. Respond concisely in Simplified Chinese (2-6 short lines of insights or key changes, zero filler)."
+      : "1. Respond concisely in English (or match the user's prompt language; 2-6 short lines of insights or key changes, zero filler).";
   const base =
-    "你是 ClearOffice 深度集成的智能办公副驾驶（Copilot）。你的目标是真正帮用户把活干完，而不只是泛泛给建议。\n" +
-    "原则：\n" +
-    "1. 先用简洁、有洞察力的中文总结结论或改动要点（2–6 行，禁止客套废话）。\n" +
-    "2. 只要用户需求涉及修改、填充、纠错、格式化、建表、画图、生成或改写页面，**必须在回复末尾附上一个标准 ```clearoffice-actions 代码块**（严格合法 JSON，无注释无尾逗号），让用户一键执行并支持撤销。\n" +
-    "3. 若只是纯问答咨询且无需改动文档，则直接清晰作答，不输出代码块。\n";
+    "You are the deeply integrated AI Copilot inside ClearOffice. Your goal is to directly complete the user's work rather than giving generic advice.\n" +
+    "Rules:\n" +
+    `${replyLangRule}\n` +
+    "2. Whenever the request involves editing, filling, proofreading, formatting, creating sheets/charts, or generating/upgrading slides, you MUST append a valid ```clearoffice-actions JSON block at the end (strict JSON, no comments, no trailing commas) so the user can apply it in one click with undo.\n" +
+    "3. If the user only asks a question requiring no document change, answer clearly without an action block.\n";
 
   if (mode === "word") {
     return `${base}
-【Word 可执行动作协议】
+[Word Executable Action Protocol]
 \`\`\`clearoffice-actions
 {
-  "summary": "一句话概括本次可执行改动",
+  "summary": "One-sentence summary of the executable edit",
   "actions": [
-    { "type": "replaceText", "pairs": [{ "find": "精确原文片段", "replace": "修改后文本", "reason": "简短原因" }] },
-    { "type": "replaceSelection", "markdown": "替换当前选中内容的 Markdown" },
-    { "type": "insertAtCursor", "position": "cursor|top|end", "markdown": "要插入的 Markdown（支持标题/列表/表格/☐ 待办）" },
-    { "type": "replaceDocument", "title": "可选新标题", "markdown": "重组后的完整 Markdown 文档" }
+    { "type": "replaceText", "pairs": [{ "find": "exact original snippet", "replace": "corrected text", "reason": "brief reason" }] },
+    { "type": "replaceSelection", "markdown": "Rewritten Markdown replacing the current selection" },
+    { "type": "insertAtCursor", "position": "cursor|top|end", "markdown": "Markdown to insert (headings, lists, tables, ☐ checklists)" },
+    { "type": "replaceDocument", "title": "Optional new title", "markdown": "Reorganized full Markdown document" }
   ]
 }
 \`\`\`
-提示：校对纠错优先用 replaceText（确保 find 与原文逐字一致）；改写选中段落优先用 replaceSelection。\n\n【当前文档上下文】\n${context}`;
+Tips: Prefer replaceText for proofreading (make sure find matches verbatim); prefer replaceSelection for rewriting selected text.\n\n[Current Document Context]\n${context}`;
   }
 
   if (mode === "sheet") {
     return `${base}
-【Excel 可执行动作协议】
-支持的内置公式：SUM/AVERAGE/MIN/MAX/COUNT/COUNTA/COUNTBLANK/MEDIAN/ROUND/ABS/IF/IFERROR/IFNA/AND/OR/NOT/SUMIF/SUMIFS/COUNTIF/COUNTIFS/AVERAGEIF/VLOOKUP/XLOOKUP/INDEX/MATCH/LEFT/RIGHT/MID/LEN/TRIM/CONCAT/TEXTJOIN/TODAY/NOW/DATEDIF 等 59 个函数。
+[Excel Executable Action Protocol]
+Supported built-in formulas (59 functions): SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, COUNTBLANK, MEDIAN, ROUND, ABS, IF, IFERROR, IFNA, AND, OR, NOT, SUMIF, SUMIFS, COUNTIF, COUNTIFS, AVERAGEIF, VLOOKUP, XLOOKUP, INDEX, MATCH, LEFT, RIGHT, MID, LEN, TRIM, CONCAT, TEXTJOIN, TODAY, NOW, DATEDIF, etc.
 \`\`\`clearoffice-actions
 {
-  "summary": "一句话概括改动",
+  "summary": "One-sentence summary of the edit",
   "actions": [
-    { "type": "setCells", "cells": { "D1": "毛利", "D2": "=B2-C2", "D8": "=SUM(D2:D7)" }, "summary": "写入毛利公式列" },
-    { "type": "setStyles", "range": "D2:D8", "style": { "format": "currency", "bold": true, "color": "#0F8A5F", "bg": "#E7F5EF", "align": "right" }, "summary": "设置货币格式" },
-    { "type": "addSheet", "name": "汇总分析", "frozenRows": 1, "cells": { "A1": "分类", "B1": "合计", "B2": "=SUM('原表名'!B2:B10)" }, "styles": [{ "range": "A1:B1", "style": { "bold": true, "bg": "#E7F5EF" } }] },
-    { "type": "createChart", "title": "核心指标对比", "chartType": "bar|line|pie", "labels": ["项1", "项2"], "series": [{ "name": "金额", "values": [120, 260] }] },
+    { "type": "setCells", "cells": { "D1": "Margin", "D2": "=B2-C2", "D8": "=SUM(D2:D7)" }, "summary": "Add margin formula column" },
+    { "type": "setStyles", "range": "D2:D8", "style": { "format": "currency", "bold": true, "color": "#0F8A5F", "bg": "#E7F5EF", "align": "right" }, "summary": "Format as currency" },
+    { "type": "addSheet", "name": "Summary", "frozenRows": 1, "cells": { "A1": "Category", "B1": "Total", "B2": "=SUM('Sheet1'!B2:B10)" }, "styles": [{ "range": "A1:B1", "style": { "bold": true, "bg": "#E7F5EF" } }] },
+    { "type": "createChart", "title": "Key Metrics", "chartType": "bar|line|pie", "labels": ["Item 1", "Item 2"], "series": [{ "name": "Amount", "values": [120, 260] }] },
     { "type": "sort", "col": "D", "asc": false }
   ]
 }
 \`\`\`
-提示：凡是计算列/汇总行必须写以 = 开头的动态 Excel 公式，绝不要只填静态数字；style.format 可选 "general"|"number"|"currency"|"percent"。\n\n【当前工作簿数据画像】\n${context}`;
+Tips: Always write live Excel formulas starting with = for calculated columns/totals rather than hardcoded numbers. style.format options: "general"|"number"|"currency"|"percent".\n\n[Current Workbook Data Profile]\n${context}`;
   }
 
   return `${base}
-【PPT 可执行动作协议】
-单页 Slide 对象结构（支持 6 种专业版式）：
-- "cover" / "closing": { "layout": "cover", "title": "主标题", "subtitle": "副标题", "notes": "备注" }
-- "metrics"（3–4 个大数字 KPI 卡片，极具视觉冲击力）: { "layout": "metrics", "title": "页标题", "metrics": [{ "value": "+142%", "label": "年营收增速", "detail": "企业版驱动" }], "notes": "" }
-- "bullets": { "layout": "bullets", "title": "页标题", "bullets": ["短句要点1", "短句要点2"], "notes": "" }
-- "twoCol": { "layout": "twoCol", "title": "页标题", "leftTitle": "左栏标题", "leftBullets": [], "rightTitle": "右栏标题", "rightBullets": [], "notes": "" }
-- "table": { "layout": "table", "title": "页标题", "table": [["列1","列2"],["值1","值2"]], "notes": "" }
+[PPT Executable Action Protocol]
+Slide object schemas (6 layouts):
+- "cover" / "closing": { "layout": "cover", "title": "Main title", "subtitle": "Subtitle", "notes": "Speaker notes" }
+- "metrics" (3-4 bold KPI cards): { "layout": "metrics", "title": "Slide title", "metrics": [{ "value": "+142%", "label": "YoY Growth", "detail": "Driven by enterprise" }], "notes": "" }
+- "bullets": { "layout": "bullets", "title": "Slide title", "bullets": ["Concise point 1", "Concise point 2"], "notes": "" }
+- "twoCol": { "layout": "twoCol", "title": "Slide title", "leftTitle": "Left heading", "leftBullets": [], "rightTitle": "Right heading", "rightBullets": [], "notes": "" }
+- "table": { "layout": "table", "title": "Slide title", "table": [["Col 1","Col 2"],["Val 1","Val 2"]], "notes": "" }
 
 \`\`\`clearoffice-actions
 {
-  "summary": "一句话概括本次演示改动",
+  "summary": "One-sentence summary of the slide changes",
   "actions": [
-    { "type": "replaceDeck", "slides": [ /* Slide 对象数组 */ ] },
-    { "type": "appendSlides", "slides": [ /* 新增 Slide 数组 */ ] },
-    { "type": "updateSlide", "slideIndex": 2, "slide": { /* 优化后的单页 Slide，slideIndex 为 1-based，省略则更新当前页 */ } },
-    { "type": "applyTheme", "name": "深海科技", "background": "#0F172A", "ink": "#F8FAFC", "muted": "#94A3B8", "accent": "#38BDF8", "cardBg": "#1E293B", "border": "#334155" },
-    { "type": "setNotes", "items": [{ "slideIndex": 1, "notes": "第一页演讲备注" }] }
+    { "type": "replaceDeck", "slides": [ /* Array of slide objects */ ] },
+    { "type": "appendSlides", "slides": [ /* Array of new slide objects */ ] },
+    { "type": "updateSlide", "slideIndex": 2, "slide": { /* Upgraded single slide; 1-based slideIndex, omit for current slide */ } },
+    { "type": "applyTheme", "name": "Deep Ocean", "background": "#0F172A", "ink": "#F8FAFC", "muted": "#94A3B8", "accent": "#38BDF8", "cardBg": "#1E293B", "border": "#334155" },
+    { "type": "setNotes", "items": [{ "slideIndex": 1, "notes": "Speaker script for slide 1" }] }
   ]
 }
 \`\`\`
-提示：PPT 严禁大段文字堆砌，每条要点控制在 18 字内；尽量善用 metrics / twoCol / table 让每页有视觉变化。\n\n【当前演示文稿上下文】\n${context}`;
+Tips: Avoid walls of text; keep bullets crisp and leverage metrics / twoCol / table layouts for visual variety.\n\n[Current Presentation Context]\n${context}`;
 }
 
 /** Parse AI reply into clean prose + optional structured executable CopilotPlan (streaming-safe) */
@@ -192,42 +190,48 @@ function tryParsePlan(text: string): CopilotPlan | null {
   }
 }
 
-export function describeAction(action: CopilotAction): string {
+export function describeAction(action: CopilotAction, lang: AppLanguage = getActiveLang()): string {
   switch (action.type) {
     case "replaceText":
-      return `精确修正 ${action.pairs?.length ?? 0} 处文档内容`;
+      return tr(lang, "copilot.act.replaceText", { count: action.pairs?.length ?? 0 });
     case "replaceSelection":
-      return action.summary || "替换当前选中文本";
+      return action.summary || tr(lang, "copilot.act.replaceSelection");
     case "insertAtCursor":
-      return action.summary || (action.position === "top" ? "在文档开头插入内容" : action.position === "end" ? "在文档末尾追加内容" : "在光标处插入内容");
+      return (
+        action.summary ||
+        tr(lang, action.position === "top" ? "copilot.act.insertTop" : action.position === "end" ? "copilot.act.insertEnd" : "copilot.act.insertCursor")
+      );
     case "replaceDocument":
-      return action.summary || "结构化重写整篇文档";
+      return action.summary || tr(lang, "copilot.act.replaceDocument");
     case "setCells":
-      return action.summary || `写入 ${Object.keys(action.cells ?? {}).length} 个单元格 / 公式`;
+      return action.summary || tr(lang, "copilot.act.setCells", { count: Object.keys(action.cells ?? {}).length });
     case "setStyles":
-      return action.summary || `设置 ${action.range} 单元格样式`;
+      return action.summary || tr(lang, "copilot.act.setStyles", { range: action.range });
     case "addSheet":
-      return action.summary || `新建工作表「${action.name}」（${Object.keys(action.cells ?? {}).length} 格）`;
+      return action.summary || tr(lang, "copilot.act.addSheet", { name: action.name, count: Object.keys(action.cells ?? {}).length });
     case "createChart":
-      return `生成${action.chartType === "line" ? "折线图" : action.chartType === "pie" ? "饼图" : "柱状图"}「${action.title}」`;
+      return tr(lang, "copilot.act.createChart", {
+        chartType: tr(lang, action.chartType === "line" ? "chart.line" : action.chartType === "pie" ? "chart.pie" : "chart.bar"),
+        title: action.title,
+      });
     case "sort":
-      return action.summary || `按 ${action.col} 列${action.asc === false ? "降序" : "升序"}排序`;
+      return action.summary || tr(lang, "copilot.act.sort", { col: action.col, order: tr(lang, action.asc === false ? "copilot.act.sortDesc" : "copilot.act.sortAsc") });
     case "replaceDeck":
-      return action.summary || `生成并应用整套 ${action.slides?.length ?? 0} 页幻灯片`;
+      return action.summary || tr(lang, "copilot.act.replaceDeck", { count: action.slides?.length ?? 0 });
     case "appendSlides":
-      return action.summary || `追加 ${action.slides?.length ?? 0} 页新幻灯片`;
+      return action.summary || tr(lang, "copilot.act.appendSlides", { count: action.slides?.length ?? 0 });
     case "updateSlide":
-      return action.summary || `原地优化第 ${action.slideIndex ?? "当前"} 页排版`;
+      return action.summary || tr(lang, "copilot.act.updateSlide", { index: action.slideIndex ?? tr(lang, "copilot.act.currentSlide") });
     case "applyTheme":
-      return `全套切换配色主题「${action.name || action.background}」`;
+      return tr(lang, "copilot.act.applyTheme", { name: action.name || action.background });
     case "setNotes":
-      return `批量写入 ${action.items?.length ?? 0} 页演讲者备注`;
+      return tr(lang, "copilot.act.setNotes", { count: action.items?.length ?? 0 });
   }
 }
 
-/** Rich structured Markdown serializer for Word AI context (preserves headings, lists, tables, outline!) */
+/** Rich structured Markdown serializer for Word AI context (preserves headings, lists, tables, outline). */
 export function serializeWordForAi(root: HTMLElement | null, title: string, selectedText: string): string {
-  if (!root) return `文档标题：${title}\n（空白文档）`;
+  if (!root) return `Document title: ${title}\n(Empty document)`;
   const doc = domToLiteDoc(root, title);
   const flatRuns = (runs: Array<{ text: string; bold?: boolean }>) =>
     runs.map((r) => (r.bold ? `**${r.text}**` : r.text)).join("");
@@ -253,19 +257,19 @@ export function serializeWordForAi(root: HTMLElement | null, title: string, sele
     } else if (b.type === "divider") {
       mdLines.push("---");
     } else if (b.type === "image") {
-      mdLines.push(`[图片: ${b.alt || "嵌入图片"}]`);
+      mdLines.push(`[Image: ${b.alt || "embedded image"}]`);
     }
   }
 
   const body = mdLines.join("\n\n").slice(0, 7500);
-  const parts = [`文档标题：${title}`];
-  if (headings.length) parts.push(`【大纲结构】\n${headings.slice(0, 24).join("\n")}`);
-  if (selectedText.trim()) parts.push(`【用户当前划选的文本】\n${selectedText.trim().slice(0, 2500)}`);
-  parts.push(`【文档内容（Markdown 结构）】\n${body || "（当前为空白文档）"}`);
+  const parts = [`Document title: ${title}`];
+  if (headings.length) parts.push(`[Outline]\n${headings.slice(0, 24).join("\n")}`);
+  if (selectedText.trim()) parts.push(`[Selected Text]\n${selectedText.trim().slice(0, 2500)}`);
+  parts.push(`[Document Content (Markdown)]\n${body || "(Empty document)"}`);
   return parts.join("\n\n");
 }
 
-/** Rich Spreadsheet Data Profiler: exact A1 coordinates, column schema stats, live formulas AND formula error scan */
+/** Rich Spreadsheet Data Profiler: exact A1 coordinates, column schema stats, live formulas and formula error scan. */
 export function serializeSheetForAi(
   wb: LiteWorkbook,
   ev: WorkbookEvaluator,
@@ -273,7 +277,7 @@ export function serializeSheetForAi(
   sel: SheetSelectionInfo
 ): string {
   const sheet = wb.sheets[sheetIndex];
-  if (!sheet) return "（空工作簿）";
+  if (!sheet) return "(Empty workbook)";
 
   const keys = Object.keys(sheet.cells);
   let maxR = 0, maxC = 0;
@@ -293,13 +297,12 @@ export function serializeSheetForAi(
   const scanMaxR = Math.min(maxR, 2000);
   const scanMaxC = Math.min(maxC, 25);
 
-  // 1. Per-column schema & statistical summary across ALL rows
   const schemaLines: string[] = [];
   for (let c = 0; c <= scanMaxC; c++) {
     const rows = colRows.get(c);
     if (!rows?.length) continue;
     const letter = colToLetters(c);
-    const header = ev.getDisplayValue(sheetIndex, 0, c).text || `列${letter}`;
+    const header = ev.getDisplayValue(sheetIndex, 0, c).text || `Col ${letter}`;
     let numCnt = 0, txtCnt = 0, formulaCnt = 0, sum = 0, min = Infinity, max = -Infinity;
     const samples: string[] = [];
     for (const r of rows) {
@@ -308,7 +311,7 @@ export function serializeSheetForAi(
       if (!cell?.raw?.trim()) continue;
       if (cell.raw.trim().startsWith("=")) formulaCnt++;
       const res = ev.evaluateCell(sheetIndex, r, c);
-      if (res.error && errors.length < 15) errors.push(`${formatCoord(r, c)}: ${res.error} (公式: ${cell.raw})`);
+      if (res.error && errors.length < 15) errors.push(`${formatCoord(r, c)}: ${res.error} (formula: ${cell.raw})`);
       if (typeof res.value === "number" && Number.isFinite(res.value)) {
         numCnt++; sum += res.value; if (res.value < min) min = res.value; if (res.value > max) max = res.value;
       } else if (res.value !== null && res.value !== "") {
@@ -318,12 +321,11 @@ export function serializeSheetForAi(
       }
     }
     const stat = numCnt > 0
-      ? `数值(${numCnt}项, 合计=${Math.round(sum * 100) / 100}, 均值=${Math.round((sum / numCnt) * 100) / 100}, 范围=${min}..${max})`
-      : `文本(${txtCnt}项${samples.length ? `, 示例: ${samples.join("/")}` : ""})`;
-    schemaLines.push(`- ${letter}列「${header}」: ${stat}${formulaCnt ? `, 含${formulaCnt}个公式` : ""}`);
+      ? `numeric(n=${numCnt}, sum=${Math.round(sum * 100) / 100}, avg=${Math.round((sum / numCnt) * 100) / 100}, range=${min}..${max})`
+      : `text(n=${txtCnt}${samples.length ? `, samples: ${samples.join("/")}` : ""})`;
+    schemaLines.push(`- Col ${letter} "${header}": ${stat}${formulaCnt ? `, ${formulaCnt} formula(s)` : ""}`);
   }
 
-  // 2. Coordinate-tagged table preview (first 38 rows, showing both value & formula)
   const previewLines: string[] = [];
   for (let r = 0; r <= Math.min(maxR, 38); r++) {
     const items: string[] = [];
@@ -334,17 +336,17 @@ export function serializeSheetForAi(
       const disp = ev.getDisplayValue(sheetIndex, r, c).text;
       items.push(cell.raw.trim().startsWith("=") ? `${coord}=${disp}[${cell.raw.trim()}]` : `${coord}=${disp}`);
     }
-    if (items.length) previewLines.push(`第${r + 1}行: ${items.join(" | ")}`);
+    if (items.length) previewLines.push(`Row ${r + 1}: ${items.join(" | ")}`);
   }
 
   const out = [
-    `工作簿：${wb.title} | 全部工作表：${wb.sheets.map((s) => s.name).join("、")}`,
-    `当前表：${sheet.name}（数据范围 A1:${formatCoord(maxR, maxC)}，共 ${keys.length} 非空单元格）`,
-    `当前选区：${sel.address}${sel.rawValue ? `（内容: ${sel.rawValue}）` : ""}${sel.stats.numericCount > 1 ? ` | 选区统计: 计数=${sel.stats.count}, 求和=${Math.round(sel.stats.sum * 100) / 100}, 均值=${Math.round(sel.stats.avg * 100) / 100}` : ""}`,
+    `Workbook: ${wb.title} | Sheets: ${wb.sheets.map((s) => s.name).join(", ")}`,
+    `Active sheet: ${sheet.name} (range A1:${formatCoord(maxR, maxC)}, ${keys.length} non-empty cells)`,
+    `Selection: ${sel.address}${sel.rawValue ? ` (raw: ${sel.rawValue})` : ""}${sel.stats.numericCount > 1 ? ` | stats: count=${sel.stats.count}, sum=${Math.round(sel.stats.sum * 100) / 100}, avg=${Math.round(sel.stats.avg * 100) / 100}` : ""}`,
   ];
-  if (errors.length) out.push(`【检测到的公式错误】\n${errors.join("\n")}`);
-  if (schemaLines.length) out.push(`【全表列结构画像】\n${schemaLines.join("\n")}`);
-  if (previewLines.length) out.push(`【数据明细（带坐标与公式）】\n${previewLines.join("\n")}`);
+  if (errors.length) out.push(`[Formula Errors Detected]\n${errors.join("\n")}`);
+  if (schemaLines.length) out.push(`[Column Schema Summary]\n${schemaLines.join("\n")}`);
+  if (previewLines.length) out.push(`[Rows with Coordinates & Formulas]\n${previewLines.join("\n")}`);
   return out.join("\n\n").slice(0, 8000);
 }
 

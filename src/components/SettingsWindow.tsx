@@ -6,10 +6,11 @@ import { Checkbox } from "@mason-ui/react/controls";
 import { RailNav, SegmentedControl } from "@mason-ui/react/navigation";
 import { Badge, Kbd, ProgressBar } from "@mason-ui/react/feedback";
 import { masonEaseOut } from "@mason-ui/react/motion";
-import { BookOpen, CheckCircle2, Download, FileCheck2, FolderCheck, FolderInput, Keyboard, Monitor, Moon, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
-import type { AppSettings, SettingsSection, SystemSetupStatus, ThemeMode } from "@/types/app";
-import { closeCurrentWindow, getSystemSetupStatus, installToApplications, onSettingsNavigate, openOnboardingWindow, revealInApplications, setDefaultFileHandlers } from "@/bridge/tauri";
+import { BookOpen, CheckCircle2, Download, FileCheck2, FolderCheck, FolderInput, Globe, Keyboard, Monitor, Moon, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
+import type { AppLanguage, AppSettings, SettingsSection, SystemSetupStatus, ThemeMode } from "@/types/app";
+import { closeCurrentWindow, getSystemSetupStatus, installToApplications, onSettingsNavigate, openOnboardingWindow, revealInApplications, setDefaultFileHandlers, setWindowTitle } from "@/bridge/tauri";
 import { APP_FALLBACK_VERSION, createUpdaterController, formatBytes, type AppUpdateState, type UpdaterController } from "@/bridge/updater";
+import { useI18n, type MessageKey } from "@/i18n";
 import { AiEngineCard } from "./AiEngineCard";
 import { ClearOfficeLogo } from "./ClearOfficeLogo";
 import { FILE_ASSOC_META } from "./EditorChrome";
@@ -20,26 +21,27 @@ interface SettingsWindowProps {
   onSave: (next: AppSettings) => Promise<void> | void;
 }
 
-const SECTIONS: Array<{ id: SettingsSection; title: string; subtitle: string; icon: typeof SlidersHorizontal }> = [
-  { id: "general", title: "通用", subtitle: "外观主题、应用安装位置与软件更新", icon: SlidersHorizontal },
-  { id: "ai", title: "AI 引擎", subtitle: "端侧本地模型、本机 CLI Agent 与自定义 API", icon: Sparkles },
-  { id: "associations", title: "默认打开方式", subtitle: "管理访达双击 .docx / .xlsx / .pptx / .csv 的默认关联", icon: FileCheck2 },
-  { id: "shortcuts", title: "快捷键与关于", subtitle: "高频编辑快捷键与开源版本信息", icon: Keyboard },
+const SECTIONS: Array<{ id: SettingsSection; titleKey: MessageKey; subtitleKey: MessageKey; icon: typeof SlidersHorizontal }> = [
+  { id: "general", titleKey: "settings.sec.general", subtitleKey: "settings.sec.generalSub", icon: SlidersHorizontal },
+  { id: "ai", titleKey: "settings.sec.ai", subtitleKey: "settings.sec.aiSub", icon: Sparkles },
+  { id: "associations", titleKey: "settings.sec.associations", subtitleKey: "settings.sec.associationsSub", icon: FileCheck2 },
+  { id: "shortcuts", titleKey: "settings.sec.shortcuts", subtitleKey: "settings.sec.shortcutsSub", icon: Keyboard },
 ];
 
-const SHORTCUTS = [
-  { key: "⌘ ,", desc: "打开偏好设置" },
-  { key: "⌘ S", desc: "保存当前文档 / 表格 / 演示" },
-  { key: "⌘ ⇧ S", desc: "另存为（导出 .docx / .xlsx / .pptx / .md / .csv）" },
-  { key: "⌘ O", desc: "在独立新窗口打开本地文件" },
-  { key: "⌘ ⇧ A", desc: "展开或收起 AI 助手" },
-  { key: "⌘ ↵ / F5", desc: "PPT 进入全屏演示放映模式" },
-  { key: "⌘ F", desc: "Word / Excel 查找与批量替换" },
-  { key: "⌘ Z / ⌘ ⇧ Z", desc: "撤销 / 重做" },
-  { key: "/", desc: "Word 行首输入斜杠唤起快捷插入" },
+const SHORTCUTS: Array<{ key: string; descKey: MessageKey }> = [
+  { key: "⌘ ,", descKey: "shortcut.openSettings" },
+  { key: "⌘ S", descKey: "shortcut.save" },
+  { key: "⌘ ⇧ S", descKey: "shortcut.saveAs" },
+  { key: "⌘ O", descKey: "shortcut.open" },
+  { key: "⌘ ⇧ A", descKey: "shortcut.toggleAi" },
+  { key: "⌘ ↵ / F5", descKey: "shortcut.playSlides" },
+  { key: "⌘ F", descKey: "shortcut.find" },
+  { key: "⌘ Z / ⌘ ⇧ Z", descKey: "shortcut.undoRedo" },
+  { key: "/", descKey: "shortcut.slash" },
 ];
 
 export function SettingsWindow({ initialSection = "general", settings, onSave }: SettingsWindowProps) {
+  const { lang, t } = useI18n();
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const [sysStatus, setSysStatus] = useState<SystemSetupStatus | null>(null);
   const [loadingSys, setLoadingSys] = useState(false);
@@ -54,6 +56,10 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
     percent: null,
   });
   const updaterRef = useRef<UpdaterController | null>(null);
+
+  useEffect(() => {
+    setWindowTitle(t("settings.windowTitle"));
+  }, [t]);
 
   useEffect(() => {
     const ctrl = createUpdaterController(setUpdateState);
@@ -110,10 +116,10 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
             onChange={setSection}
             size="sm"
             layoutId="masonSettingsSidebarPill"
-            ariaLabel="偏好设置分区"
-            items={SECTIONS.map(({ id, title, icon: Icon }) => ({
+            ariaLabel={t("settings.navAria")}
+            items={SECTIONS.map(({ id, titleKey, icon: Icon }) => ({
               id,
-              label: title,
+              label: t(titleKey),
               icon: <Icon className="w-3.5 h-3.5" />,
               badge:
                 id === "general" && updateState.status === "available" ? (
@@ -128,15 +134,15 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
         <div className="pt-3 border-t border-mason-divider">
           <Button variant="ghost" size="sm" onPress={openOnboardingWindow} className="w-full justify-start text-mason-muted hover:text-mason-ink">
             <BookOpen className="w-3.5 h-3.5" />
-            <span>重新打开安装引导</span>
+            <span>{t("settings.reopenOnboarding")}</span>
           </Button>
         </div>
       </aside>
 
       <section className="flex-1 min-w-0 h-full overflow-y-auto px-6 pt-7 pb-5">
         <div data-tauri-drag-region className="mb-4 select-none">
-          <h2 className="text-[18px] font-bold tracking-tight text-mason-ink pointer-events-none">{activeMeta.title}</h2>
-          <p className="text-[12px] text-mason-muted mt-0.5 pointer-events-none">{activeMeta.subtitle}</p>
+          <h2 className="text-[18px] font-bold tracking-tight text-mason-ink pointer-events-none">{t(activeMeta.titleKey)}</h2>
+          <p className="text-[12px] text-mason-muted mt-0.5 pointer-events-none">{t(activeMeta.subtitleKey)}</p>
         </div>
 
         <AnimatePresence mode="wait" initial={false}>
@@ -151,19 +157,43 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
             {section === "general" && (
               <>
                 <Surface variant="plate" radius="lg" padding="md" className="space-y-3">
-                  <div className="text-[12.5px] font-semibold text-mason-ink">外观</div>
+                  <div className="text-[12.5px] font-semibold text-mason-ink">{t("settings.appearance")}</div>
                   <SegmentedControl<ThemeMode>
                     value={settings.theme}
                     onChange={(theme) => onSave({ ...settings, theme })}
                     fullWidth
                     size="md"
-                    ariaLabel="选择外观主题"
+                    layoutId="settingsThemeSeg"
+                    ariaLabel={t("settings.appearanceAria")}
                     options={[
-                      { id: "system", label: "跟随系统", icon: <Monitor className="w-3.5 h-3.5" /> },
-                      { id: "light", label: "浅色", icon: <Sun className="w-3.5 h-3.5" /> },
-                      { id: "dark", label: "深色", icon: <Moon className="w-3.5 h-3.5" /> },
+                      { id: "system", label: t("settings.theme.system"), icon: <Monitor className="w-3.5 h-3.5" /> },
+                      { id: "light", label: t("settings.theme.light"), icon: <Sun className="w-3.5 h-3.5" /> },
+                      { id: "dark", label: t("settings.theme.dark"), icon: <Moon className="w-3.5 h-3.5" /> },
                     ]}
                   />
+                </Surface>
+
+                <Surface variant="plate" radius="lg" padding="md" className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-mason-md mason-carved text-mason-ink flex items-center justify-center shrink-0">
+                      <Globe className="w-4 h-4" />
+                    </div>
+                    <div className="text-[13px] font-semibold text-mason-ink">{t("settings.language")}</div>
+                  </div>
+                  <div className="w-[216px] shrink-0">
+                    <SegmentedControl<AppLanguage>
+                      value={lang}
+                      onChange={(language) => onSave({ ...settings, language })}
+                      fullWidth
+                      size="sm"
+                      layoutId="settingsLangSeg"
+                      ariaLabel={t("settings.languageAria")}
+                      options={[
+                        { id: "en", label: t("settings.lang.en") },
+                        { id: "zh", label: t("settings.lang.zh") },
+                      ]}
+                    />
+                  </div>
                 </Surface>
 
                 <Surface variant="plate" radius="lg" padding="md" className="flex items-center justify-between gap-3">
@@ -172,16 +202,16 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                       {isInstalled ? <FolderCheck className="w-4 h-4" /> : <FolderInput className="w-4 h-4" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-mason-ink">{isInstalled ? "已安装至「应用程序」" : "未安装到「应用程序」"}</div>
+                      <div className="text-[13px] font-semibold text-mason-ink">{isInstalled ? t("settings.installedTitle") : t("settings.notInstalledTitle")}</div>
                       <div className="text-[11px] font-mason-mono text-mason-muted truncate">
-                        {isInstalled ? "/Applications/ClearOffice.app" : sysStatus?.currentAppPath || "点击一键安装到 /Applications"}
+                        {isInstalled ? "/Applications/ClearOffice.app" : sysStatus?.currentAppPath || t("settings.installHint")}
                       </div>
                     </div>
                   </div>
                   {isInstalled ? (
-                    <Button variant="secondary" size="sm" onPress={revealInApplications}>在访达中显示</Button>
+                    <Button variant="secondary" size="sm" onPress={revealInApplications}>{t("settings.revealFinder")}</Button>
                   ) : (
-                    <Button variant="primary" size="sm" isPending={busy} onPress={() => runSys(installToApplications, "已安装到 /Applications/ClearOffice.app")}>一键安装</Button>
+                    <Button variant="primary" size="sm" isPending={busy} onPress={() => runSys(installToApplications, t("settings.installedMsg"))}>{t("settings.installBtn")}</Button>
                   )}
                 </Surface>
 
@@ -193,24 +223,24 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-[13px] font-semibold text-mason-ink">软件更新</span>
+                          <span className="text-[13px] font-semibold text-mason-ink">{t("updater.title")}</span>
                           <Badge tone="stone" mono>v{sysStatus?.version ?? updateState.currentVersion}</Badge>
                           {updateState.status === "available" && updateState.version && (
-                            <Badge tone="emerald" mono>新版本 v{updateState.version}</Badge>
+                            <Badge tone="emerald" mono>{t("updater.newBadge", { version: updateState.version })}</Badge>
                           )}
                         </div>
                         <div className="text-[11.5px] text-mason-muted mt-0.5 truncate">
-                          {updateState.status === "checking" && "正在连接 GitHub Releases 检测更新…"}
-                          {updateState.status === "up-to-date" && "当前已是最新版本（GitHub Releases 自动通道）"}
-                          {updateState.status === "idle" && "通过 GitHub Releases 自动校验签名并支持应用内更新"}
-                          {updateState.status === "available" && `发现可用版本 v${updateState.version}${updateState.date ? ` · ${updateState.date}` : ""}`}
+                          {updateState.status === "checking" && t("updater.checking")}
+                          {updateState.status === "up-to-date" && t("updater.upToDate")}
+                          {updateState.status === "idle" && t("updater.idle")}
+                          {updateState.status === "available" && t("updater.available", { version: updateState.version ?? "", date: updateState.date ? ` · ${updateState.date}` : "" })}
                           {updateState.status === "downloading" && (
                             updateState.totalBytes
-                              ? `正在下载更新包：${formatBytes(updateState.downloadedBytes)} / ${formatBytes(updateState.totalBytes)}`
-                              : `正在下载更新包：${formatBytes(updateState.downloadedBytes)}`
+                              ? t("updater.downloading", { downloaded: formatBytes(updateState.downloadedBytes), total: formatBytes(updateState.totalBytes) })
+                              : t("updater.downloadingUnknown", { downloaded: formatBytes(updateState.downloadedBytes) })
                           )}
-                          {updateState.status === "installing" && "下载完成，正在校验签名并替换应用…"}
-                          {updateState.status === "ready" && "更新已安装完成，重启应用后生效"}
+                          {updateState.status === "installing" && t("updater.installing")}
+                          {updateState.status === "ready" && t("updater.ready")}
                           {updateState.status === "error" && (
                             <span className="text-mason-amber">{updateState.error}</span>
                           )}
@@ -222,13 +252,13 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                       {updateState.status === "available" && (
                         <Button variant="primary" size="sm" onPress={() => updaterRef.current?.installUpdate()}>
                           <Download className="w-3.5 h-3.5" />
-                          立即更新
+                          {t("updater.installBtn")}
                         </Button>
                       )}
                       {updateState.status === "ready" && (
                         <Button variant="primary" size="sm" onPress={() => updaterRef.current?.relaunchApp()}>
                           <RotateCw className="w-3.5 h-3.5" />
-                          立即重启
+                          {t("updater.relaunchBtn")}
                         </Button>
                       )}
                       {updateState.status !== "downloading" && updateState.status !== "installing" && updateState.status !== "ready" && (
@@ -239,7 +269,7 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                           onPress={() => updaterRef.current?.checkUpdate({ silent: false })}
                         >
                           <RefreshCw className={`w-3.5 h-3.5 ${updateState.status === "checking" ? "animate-spin" : ""}`} />
-                          {updateState.status === "error" ? "重试" : "检查更新"}
+                          {updateState.status === "error" ? t("common.retry") : t("updater.checkBtn")}
                         </Button>
                       )}
                     </div>
@@ -266,11 +296,11 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-mason-md mason-carved text-mason-ink flex items-center justify-center shrink-0"><BookOpen className="w-4 h-4" /></div>
                     <div>
-                      <div className="text-[13px] font-semibold text-mason-ink">初始化引导向导</div>
-                      <div className="text-[11.5px] text-mason-muted">独立小窗口分步完成安装、默认打开方式与 AI 接入</div>
+                      <div className="text-[13px] font-semibold text-mason-ink">{t("settings.onboardingTitle")}</div>
+                      <div className="text-[11.5px] text-mason-muted">{t("settings.onboardingDesc")}</div>
                     </div>
                   </div>
-                  <Button variant="secondary" size="sm" onPress={openOnboardingWindow} className="shrink-0">打开引导</Button>
+                  <Button variant="secondary" size="sm" onPress={openOnboardingWindow} className="shrink-0">{t("settings.openOnboarding")}</Button>
                 </Surface>
               </>
             )}
@@ -280,14 +310,15 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
             {section === "associations" && (
               <Surface variant="plate" radius="lg" padding="none" className="overflow-hidden">
                 <div className="px-4 py-3 border-b border-mason-divider flex items-center justify-between">
-                  <span className="text-[12.5px] font-semibold text-mason-ink">系统默认文件格式</span>
+                  <span className="text-[12.5px] font-semibold text-mason-ink">{t("settings.defaultFormats")}</span>
                   <Button variant="secondary" size="sm" isDisabled={loadingSys} onPress={refreshSystem} className="h-7 px-2.5 text-[11px]">
                     <RefreshCw className={`w-3 h-3 ${loadingSys ? "animate-spin" : ""}`} />
-                    刷新检测
+                    {t("settings.refreshDetect")}
                   </Button>
                 </div>
                 <div className="divide-y divide-mason-divider">
-                  {FILE_ASSOC_META.map(({ ext, title, tint, icon: Icon }) => {
+                  {FILE_ASSOC_META.map(({ ext, titleKey, tint, icon: Icon }) => {
+                    const label = t(titleKey);
                     const h = sysStatus?.handlers.find((item) => item.ext === ext);
                     const isBound = Boolean(h?.isDefault);
                     const checked = selectedExts.includes(ext);
@@ -295,16 +326,16 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                     return (
                       <div key={ext} onClick={toggle} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-mason-hover transition-colors cursor-pointer">
                         <div className="flex items-center gap-3 min-w-0">
-                          <span onClick={(e) => e.stopPropagation()}><Checkbox aria-label={`勾选 ${title}`} isSelected={checked} onChange={toggle} /></span>
+                          <span onClick={(e) => e.stopPropagation()}><Checkbox aria-label={t("settings.checkFormat", { title: label })} isSelected={checked} onChange={toggle} /></span>
                           <div className={`w-7 h-7 rounded-mason-xs mason-carved flex items-center justify-center shrink-0 ${tint}`}><Icon className="w-3.5 h-3.5" /></div>
                           <div className="text-[13px] font-medium text-mason-ink">
-                            {title} <span className="font-mason-mono text-[11px] text-mason-muted">.{ext}</span>
+                            {label} <span className="font-mason-mono text-[11px] text-mason-muted">.{ext}</span>
                           </div>
                         </div>
                         {isBound ? (
-                          <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />}>默认 ClearOffice</Badge>
+                          <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />}>{t("settings.defaultClearOffice")}</Badge>
                         ) : (
-                          <Badge tone="neutral" mono>当前：{h?.currentAppName || "未设置"}</Badge>
+                          <Badge tone="neutral" mono>{t("settings.currentHandler", { name: h?.currentAppName || t("settings.unset") })}</Badge>
                         )}
                       </div>
                     );
@@ -315,11 +346,11 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                     {sysFeedback ? (
                       <span className={sysFeedback.ok ? "text-mason-emerald font-medium" : "text-mason-amber"}>{sysFeedback.msg}</span>
                     ) : (
-                      <span className="text-mason-muted">勾选需要替换的格式后一键生效</span>
+                      <span className="text-mason-muted">{t("settings.selectFormatsHint")}</span>
                     )}
                   </div>
-                  <Button variant="primary" size="sm" isPending={busy} isDisabled={selectedExts.length === 0} onPress={() => runSys(() => setDefaultFileHandlers(selectedExts), "系统默认打开方式已更新")} className="shrink-0">
-                    设为系统默认
+                  <Button variant="primary" size="sm" isPending={busy} isDisabled={selectedExts.length === 0} onPress={() => runSys(() => setDefaultFileHandlers(selectedExts), t("settings.defaultsUpdated"))} className="shrink-0">
+                    {t("settings.setDefaultBtn")}
                   </Button>
                 </div>
               </Surface>
@@ -330,13 +361,13 @@ export function SettingsWindow({ initialSection = "general", settings, onSave }:
                 <Surface variant="plate" radius="lg" padding="none" className="divide-y divide-mason-divider overflow-hidden">
                   {SHORTCUTS.map((s) => (
                     <div key={s.key} className="px-4 py-2.5 flex items-center justify-between text-[12.5px]">
-                      <span className="text-mason-ink">{s.desc}</span>
+                      <span className="text-mason-ink">{t(s.descKey)}</span>
                       <Kbd>{s.key}</Kbd>
                     </div>
                   ))}
                 </Surface>
                 <Surface variant="plate" radius="lg" padding="md" className="flex items-center justify-between text-[12px] text-mason-muted">
-                  <span>ClearOffice · 开源轻量办公套件（MIT）· Mason UI</span>
+                  <span>{t("settings.aboutFooter")}</span>
                   <Badge tone="stone" mono>v{sysStatus?.version ?? updateState.currentVersion}</Badge>
                 </Surface>
               </>

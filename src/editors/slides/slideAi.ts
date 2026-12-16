@@ -1,4 +1,6 @@
+import type { AppLanguage } from "@/types/app";
 import { isDarkColor, uid, type LiteDeck, type LiteSlide, type SlideElement } from "@/types/slides";
+import { getActiveLang, tr } from "@/i18n";
 
 export interface RawAiMetric {
   value: string;
@@ -14,11 +16,11 @@ export interface RawAiSlide {
   table?: string[][]; notes?: string;
 }
 
-export function buildAiSlide(spec: RawAiSlide, idx: number, total: number, bg: string): LiteSlide {
+export function buildAiSlide(spec: RawAiSlide, idx: number, total: number, bg: string, lang: AppLanguage = getActiveLang()): LiteSlide {
   const dark = isDarkColor(bg);
   const ink = dark ? "#F8FAFC" : "#14171A", muted = dark ? "#94A3B8" : "#525866";
   const accent = dark ? "#F59E0B" : "#D97706", cardBg = dark ? "#1F242B" : "#F8FAFC", border = dark ? "#334155" : "#E2E8F0";
-  const title = (spec.title ?? "").trim() || `第 ${idx + 1} 页`;
+  const title = (spec.title ?? "").trim() || tr(lang, "slides.ai.slideN", { n: idx + 1 });
   const layout = spec.layout ?? (idx === 0 && !spec.bullets?.length && !spec.table && !spec.metrics?.length ? "cover"
     : spec.metrics && spec.metrics.length >= 2 ? "metrics"
     : spec.table && spec.table.length >= 2 ? "table"
@@ -44,7 +46,7 @@ export function buildAiSlide(spec: RawAiSlide, idx: number, total: number, bg: s
           { id: uid("shp"), type: "shape", shapeKind: "roundRect", x: cx, y: 136, w: cardW, h: 256, fill: cardBg, stroke: border, strokeWidth: 1.5 },
           { id: uid("shp"), type: "shape", shapeKind: "roundRect", x: cx + 20, y: 158, w: 36, h: 5, fill: accent },
           { id: uid("txt"), type: "text", x: cx + 20, y: 184, w: cardW - 40, h: 72, text: m.value || "—", fontSize: cards.length >= 4 ? 32 : 40, bold: true, color: accent, valign: "middle" },
-          { id: uid("txt"), type: "text", x: cx + 20, y: 266, w: cardW - 40, h: 40, text: m.label || "指标", fontSize: 17, bold: true, color: ink },
+          { id: uid("txt"), type: "text", x: cx + 20, y: 266, w: cardW - 40, h: 40, text: m.label || tr(lang, "slides.ai.metricDefault"), fontSize: 17, bold: true, color: ink },
           ...(m.detail ? [{ id: uid("txt"), type: "text" as const, x: cx + 20, y: 310, w: cardW - 40, h: 64, text: m.detail, fontSize: 13.5, color: muted }] : [])
         );
       });
@@ -54,7 +56,7 @@ export function buildAiSlide(spec: RawAiSlide, idx: number, total: number, bg: s
     } else if (layout === "twoCol") {
       const mkCol = (x: number, t?: string, b?: string[]): SlideElement => ({
         id: uid("txt"), type: "text", x, y: 118, w: 404, h: 364,
-        text: [...(t ? [t] : []), ...(b ?? [])].join("\n") || "要点补充",
+        text: [...(t ? [t] : []), ...(b ?? [])].join("\n") || tr(lang, "slides.ai.colPlaceholder"),
         fontSize: 18, color: ink, bullet: true, fill: cardBg, stroke: border, borderRadius: 12,
       });
       elements.push(mkCol(60, spec.leftTitle, spec.leftBullets), mkCol(496, spec.rightTitle, spec.rightBullets));
@@ -65,7 +67,7 @@ export function buildAiSlide(spec: RawAiSlide, idx: number, total: number, bg: s
       if (spec.subtitle && !lines.length) lines.push(spec.subtitle.trim());
       elements.push(
         { id: uid("shp"), type: "shape", shapeKind: "line", x: 60, y: 102, w: 840, h: 4, stroke: border, strokeWidth: 2 },
-        { id: uid("txt"), type: "text", x: 60, y: 126, w: 840, h: 356, text: lines.join("\n") || "双击编辑正文内容", fontSize: lines.length > 5 ? 17 : 20, color: ink, bullet: lines.length > 1 }
+        { id: uid("txt"), type: "text", x: 60, y: 126, w: 840, h: 356, text: lines.join("\n") || tr(lang, "slides.ai.bulletsPlaceholder"), fontSize: lines.length > 5 ? 17 : 20, color: ink, bullet: lines.length > 1 }
       );
     }
   }
@@ -139,7 +141,7 @@ export function parseAiSlidesOutput(text: string, defaultBg = "#FFFFFF"): LiteSl
     const bullets: string[] = [], table: string[][] = [];
     for (const line of ch.split("\n").map((l) => l.trim()).filter(Boolean)) {
       if (/^#{1,3}\s+/.test(line) && !title) title = line.replace(/^#{1,3}\s+/, "").replace(/^\*\*|\*\*$/g, "").trim();
-      else if (line.startsWith(">")) { const q = line.replace(/^>\s*/, "").replace(/^演讲稿[:：]\s*/, "").trim(); notes = notes ? `${notes}\n${q}` : q; }
+      else if (line.startsWith(">")) { const q = line.replace(/^>\s*/, "").replace(/^(?:notes?|speaker notes?)\s*:\s*/i, "").trim(); notes = notes ? `${notes}\n${q}` : q; }
       else if (line.startsWith("|") && line.endsWith("|")) { const c = line.slice(1, -1).split("|").map((x) => x.trim()); if (!c.every((x) => /^[-:\s]+$/.test(x))) table.push(c); }
       else if (/^([-*•]|\d+\.)\s+/.test(line)) bullets.push(line.replace(/^([-*•]|\d+\.)\s+/, "").replace(/\*\*/g, "").trim());
       else if (!title) title = line.replace(/\*\*/g, "").trim();
@@ -154,17 +156,17 @@ export function parseAiSlidesOutput(text: string, defaultBg = "#FFFFFF"): LiteSl
 }
 
 export function serializeDeckForAi(deck: LiteDeck, activeIndex: number): string {
-  const out = [`演示标题：${deck.title}`, `总页数：${deck.slides.length}，当前正在编辑：第 ${activeIndex + 1} 页`];
+  const out = [`Deck title: ${deck.title}`, `Total slides: ${deck.slides.length}, currently editing: slide ${activeIndex + 1}`];
   deck.slides.forEach((s, i) => {
     const lines = s.elements.map((e) =>
       e.type === "text" ? e.text.trim()
-        : e.type === "shape" && e.text?.trim() ? `[图形] ${e.text.trim()}`
-        : e.type === "table" && e.rows.length ? `[表格 ${e.rows.length}×${e.rows[0]?.length ?? 0}] ${e.rows[0]?.join(" | ")}` : ""
+        : e.type === "shape" && e.text?.trim() ? `[Shape] ${e.text.trim()}`
+        : e.type === "table" && e.rows.length ? `[Table ${e.rows.length}x${e.rows[0]?.length ?? 0}] ${e.rows[0]?.join(" | ")}` : ""
     ).filter(Boolean);
     const charCount = lines.join("").length;
-    const density = charCount > 180 ? " [文字偏密建议精简]" : "";
-    if (s.notes?.trim()) lines.push(`[备注] ${s.notes.trim()}`);
-    out.push(`--- 第 ${i + 1} 页${i === activeIndex ? "（当前页）" : ""} | 背景:${s.background || "#FFFFFF"} | 元素:${s.elements.length} | ${charCount}字${density} ---\n${lines.join("\n") || "(空白页)"}`);
+    const density = charCount > 180 ? " [dense text - consider tightening]" : "";
+    if (s.notes?.trim()) lines.push(`[Notes] ${s.notes.trim()}`);
+    out.push(`--- Slide ${i + 1}${i === activeIndex ? " (active)" : ""} | bg:${s.background || "#FFFFFF"} | elements:${s.elements.length} | ${charCount} chars${density} ---\n${lines.join("\n") || "(Empty slide)"}`);
   });
   return out.join("\n\n").slice(0, 7500);
 }

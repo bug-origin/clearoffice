@@ -6,9 +6,11 @@ import { masonEaseOut } from "@mason-ui/react/motion";
 import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import type { LiteDeck } from "@/types/slides";
 import { setWindowFullscreen } from "@/bridge/tauri";
+import { useI18n } from "@/i18n";
 import { SlideStage } from "./SlideCanvas";
 
 export function SlidePlayMode({ deck, initialIndex, onExit }: { deck: LiteDeck; initialIndex: number; onExit: (lastIndex: number) => void }) {
+  const { t } = useI18n();
   const [index, setIndex] = useState(Math.min(Math.max(0, initialIndex), Math.max(0, deck.slides.length - 1)));
   const [dir, setDir] = useState(1);
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -75,12 +77,12 @@ export function SlidePlayMode({ deck, initialIndex, onExit }: { deck: LiteDeck; 
 
       <motion.div animate={{ opacity: showHud ? 1 : 0, y: showHud ? 0 : 12 }} transition={{ duration: 0.18, ease: masonEaseOut }} onClick={(e) => e.stopPropagation()} className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 ${showHud ? "pointer-events-auto" : "pointer-events-none"}`}>
         <Surface variant="plate" radius="lg" padding="none" className="rounded-full px-2 py-1.5 flex items-center gap-1.5 shadow-2xl">
-          <IconButton label="上一页" variant="ghost" size="sm" isDisabled={index === 0} onPress={() => go(-1)} className="w-7 h-7"><ChevronLeft className="w-4 h-4" /></IconButton>
+          <IconButton label={t("slides.prevSlide")} variant="ghost" size="sm" isDisabled={index === 0} onPress={() => go(-1)} className="w-7 h-7"><ChevronLeft className="w-4 h-4" /></IconButton>
           <span className="px-2 text-[12px] font-mason-mono tabular-nums text-mason-ink">{index + 1} / {deck.slides.length}</span>
-          <IconButton label="下一页" variant="ghost" size="sm" isDisabled={index >= deck.slides.length - 1} onPress={() => go(1)} className="w-7 h-7"><ChevronRight className="w-4 h-4" /></IconButton>
-          {slide.notes && <IconButton label="演讲者备注" variant={showNotes ? "primary" : "ghost"} size="sm" onPress={() => setShowNotes((v) => !v)} className="w-7 h-7"><FileText className="w-3.5 h-3.5" /></IconButton>}
+          <IconButton label={t("slides.nextSlide")} variant="ghost" size="sm" isDisabled={index >= deck.slides.length - 1} onPress={() => go(1)} className="w-7 h-7"><ChevronRight className="w-4 h-4" /></IconButton>
+          {slide.notes && <IconButton label={t("slides.notesTip")} variant={showNotes ? "primary" : "ghost"} size="sm" onPress={() => setShowNotes((v) => !v)} className="w-7 h-7"><FileText className="w-3.5 h-3.5" /></IconButton>}
           <div className="w-[1px] h-4 bg-mason-border mx-0.5" />
-          <IconButton label="退出演示 (Esc)" variant="ghost" size="sm" onPress={exitPlay} className="w-7 h-7"><X className="w-4 h-4" /></IconButton>
+          <IconButton label={t("slides.exitPlay")} variant="ghost" size="sm" onPress={exitPlay} className="w-7 h-7"><X className="w-4 h-4" /></IconButton>
         </Surface>
       </motion.div>
     </div>

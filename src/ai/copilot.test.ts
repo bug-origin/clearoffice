@@ -13,16 +13,16 @@ import type { LiteDeck } from "@/types/slides";
 
 describe("AI Copilot v2 Protocol, Serializers & Diff Engine", () => {
   it("parses clearoffice-actions blocks cleanly and hides raw JSON while streaming", () => {
-    const partial = '分析完成：发现 2 处错误。\n\n```clearoffice-actions\n{"summary":"修复公式","actions":[{"type":"setCells"';
+    const partial = 'Analysis complete: found 2 issues.\n\n```clearoffice-actions\n{"summary":"Fix formulas","actions":[{"type":"setCells"';
     const streaming = parseCopilotResponse(partial, true);
-    expect(streaming.displayText).toBe("分析完成：发现 2 处错误。");
+    expect(streaming.displayText).toBe("Analysis complete: found 2 issues.");
     expect(streaming.plan).toBeNull();
     expect(streaming.hasIncompleteBlock).toBe(true);
 
     const complete =
-      '发现 D3 存在除零错误，建议用 IFERROR 包裹并高亮。\n\n```clearoffice-actions\n' +
+      'Found division by zero in D3. Wrap with IFERROR and highlight.\n\n```clearoffice-actions\n' +
       JSON.stringify({
-        summary: "修复 D3 除零并高亮",
+        summary: "Fix D3 division error and highlight",
         actions: [
           { type: "setCells", cells: { D3: "=IFERROR(B3/C3,0)" } },
           { type: "setStyles", range: "D3", style: { bg: "#FEF3C7", bold: true } },
@@ -31,27 +31,27 @@ describe("AI Copilot v2 Protocol, Serializers & Diff Engine", () => {
       "\n```";
     const done = parseCopilotResponse(complete, false);
     expect(done.hasIncompleteBlock).toBe(false);
-    expect(done.displayText).toBe("发现 D3 存在除零错误，建议用 IFERROR 包裹并高亮。");
+    expect(done.displayText).toBe("Found division by zero in D3. Wrap with IFERROR and highlight.");
     expect(done.plan?.actions.length).toBe(2);
-    expect(describeAction(done.plan!.actions[0])).toContain("1 个单元格");
-    expect(describeAction(done.plan!.actions[1])).toContain("D3");
+    expect(describeAction(done.plan!.actions[0], "en")).toContain("1 cell");
+    expect(describeAction(done.plan!.actions[1], "en")).toContain("D3");
   });
 
   it("profiles full Excel column statistics, live formulas, and detects formula errors", () => {
     const wb: LiteWorkbook = {
-      title: "季度营收",
+      title: "Quarterly Revenue",
       activeSheetIndex: 0,
       sheets: [
         {
           id: "s1",
-          name: "销售明细",
+          name: "Sales",
           colWidths: {},
           rowHeights: {},
           cells: {
-            "0,0": { raw: "产品" },
-            "0,1": { raw: "收入" },
-            "0,2": { raw: "成本" },
-            "0,3": { raw: "毛利率" },
+            "0,0": { raw: "Product" },
+            "0,1": { raw: "Revenue" },
+            "0,2": { raw: "Cost" },
+            "0,3": { raw: "Margin" },
             "1,0": { raw: "Pro" },
             "1,1": { raw: "1000" },
             "1,2": { raw: "400" },
@@ -77,41 +77,42 @@ describe("AI Copilot v2 Protocol, Serializers & Diff Engine", () => {
     };
 
     const ctx = serializeSheetForAi(wb, ev, 0, sel);
-    expect(ctx).toContain("【检测到的公式错误】");
+    expect(ctx).toContain("[Formula Errors Detected]");
     expect(ctx).toContain("D3: #DIV/0!");
-    expect(ctx).toContain("B列「收入」: 数值(2项, 合计=1000");
+    expect(ctx).toContain('Col B "Revenue": numeric(n=2, sum=1000');
     expect(ctx).toContain("D2=0.6[=(B2-C2)/B2]");
   });
 
-  it("computes accurate CJK + Latin word-level diff spans", () => {
-    const before = "我们计划在下周发布版本 1.0。";
-    const after = "我们将在本周五发布 ClearOffice 2.0。";
+  it("computes accurate word-level diff spans", () => {
+    const before = "We plan to release version 1.0 next week.";
+    const after = "We will release ClearOffice 2.0 this Friday.";
     const spans = computeTextDiff(before, after);
     expect(spans.filter((s) => s.kind !== "add").map((s) => s.text).join("")).toBe(before);
     expect(spans.filter((s) => s.kind !== "del").map((s) => s.text).join("")).toBe(after);
-    expect(spans.some((s) => s.kind === "del" && s.text.includes("计划"))).toBe(true);
+    expect(spans.some((s) => s.kind === "del" && s.text.includes("plan"))).toBe(true);
     expect(spans.some((s) => s.kind === "add" && s.text.includes("ClearOffice"))).toBe(true);
-    expect(spans.some((s) => s.kind === "same" && s.text.includes("发布"))).toBe(true);
+    expect(spans.some((s) => s.kind === "same" && s.text.includes("release"))).toBe(true);
   });
 
-  it("builds metrics KPI slide layout, applies coherent deck themes, and flags dense slides", () => {
+  it("builds metrics KPI slide layout, applies coherent deck themes, and serializes context", () => {
     const kpiSlide = buildAiSlide(
       {
         layout: "metrics",
-        title: "核心增长数据",
+        title: "Core Growth Metrics",
         metrics: [
-          { value: "+142%", label: "年营收增速", detail: "企业版拉动" },
-          { value: "5.0 MB", label: "安装包体积", detail: "极速冷启动" },
-          { value: "99.9%", label: "稳定性", detail: "零崩溃" },
+          { value: "+142%", label: "Annual Revenue Growth", detail: "Driven by enterprise" },
+          { value: "5.0 MB", label: "Bundle Size", detail: "Instant cold startup" },
+          { value: "99.9%", label: "Reliability", detail: "Zero crashes" },
         ],
-        notes: "重点强调增速与轻量优势",
+        notes: "Emphasize growth and lightweight footprint",
       },
       1,
       4,
-      "#FFFFFF"
+      "#FFFFFF",
+      "en"
     );
     expect(kpiSlide.elements.some((e) => e.type === "text" && e.text === "+142%")).toBe(true);
-    expect(kpiSlide.notes).toBe("重点强调增速与轻量优势");
+    expect(kpiSlide.notes).toBe("Emphasize growth and lightweight footprint");
 
     const deck: LiteDeck = { title: "Demo", width: 960, height: 540, slides: [kpiSlide] };
     const themed = applyDeckTheme(deck, { background: "#0F172A", ink: "#F8FAFC", accent: "#38BDF8" });
@@ -119,7 +120,7 @@ describe("AI Copilot v2 Protocol, Serializers & Diff Engine", () => {
     expect(themed.slides[0].elements.some((e) => e.type === "shape" && e.fill === "#38BDF8")).toBe(true);
 
     const ctx = serializeDeckForAi(themed, 0);
-    expect(ctx).toContain("背景:#0F172A");
+    expect(ctx).toContain("bg:#0F172A");
   });
 
   it("parses Excel A1 and range references accurately", () => {

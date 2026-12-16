@@ -24,11 +24,11 @@ pub struct SystemSetupStatus {
 }
 
 const TRACKED_TYPES: &[(&str, &str, &str)] = &[
-    ("docx", "org.openxmlformats.wordprocessingml.document", "Word 文档"),
-    ("xlsx", "org.openxmlformats.spreadsheetml.sheet", "Excel 表格"),
-    ("pptx", "org.openxmlformats.presentationml.presentation", "PPT 演示"),
-    ("csv", "public.comma-separated-values-text", "CSV 数据表"),
-    ("md", "net.daringfireball.markdown", "Markdown 文档"),
+    ("docx", "org.openxmlformats.wordprocessingml.document", "Word Document"),
+    ("xlsx", "org.openxmlformats.spreadsheetml.sheet", "Excel Spreadsheet"),
+    ("pptx", "org.openxmlformats.presentationml.presentation", "PowerPoint Presentation"),
+    ("csv", "public.comma-separated-values-text", "CSV Spreadsheet"),
+    ("md", "net.daringfireball.markdown", "Markdown Document"),
 ];
 #[cfg(target_os = "macos")]
 const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
@@ -93,14 +93,14 @@ pub fn install_to_applications() -> Result<SystemSetupStatus, String> {
     #[cfg(target_os = "macos")]
     {
         let target = Path::new(APPS_BUNDLE);
-        let current = current_bundle_path().ok_or("无法定位当前应用包路径")?;
+        let current = current_bundle_path().ok_or("Unable to locate current app bundle path")?;
         if current.extension().and_then(|s| s.to_str()) == Some("app") && current != target {
             if target.exists() { let _ = std::fs::remove_dir_all(target); }
-            let ok = Command::new("/usr/bin/ditto").arg(&current).arg(target).status().map_err(|e| format!("复制到应用程序失败: {e}"))?.success();
-            if !ok { return Err("复制到 /Applications 失败，请检查目录权限".into()); }
+            let ok = Command::new("/usr/bin/ditto").arg(&current).arg(target).status().map_err(|e| format!("Failed to copy to /Applications: {e}"))?.success();
+            if !ok { return Err("Failed to copy to /Applications; please check folder permissions".into()); }
             let _ = Command::new(LSREGISTER).args(["-u"]).arg(&current).status();
         } else if !target.exists() {
-            return Err("开发模式下请先构建发布版 ClearOffice.app，或直接从打包后的 .app 运行安装".into());
+            return Err("In development mode, build the release ClearOffice.app first or run from the packaged .app bundle".into());
         }
         let _ = Command::new(LSREGISTER).args(["-f"]).arg(target).status();
     }
@@ -111,8 +111,8 @@ pub fn set_default_file_handlers(extensions: Vec<String>) -> Result<SystemSetupS
     #[cfg(target_os = "macos")]
     {
         let app_path = if Path::new(APPS_BUNDLE).exists() { PathBuf::from(APPS_BUNDLE) } else {
-            let cur = current_bundle_path().ok_or("未找到 ClearOffice.app")?;
-            if cur.extension().and_then(|s| s.to_str()) != Some("app") { return Err("请先安装 ClearOffice.app 到应用程序文件夹".into()); }
+            let cur = current_bundle_path().ok_or("ClearOffice.app not found")?;
+            if cur.extension().and_then(|s| s.to_str()) != Some("app") { return Err("Please install ClearOffice.app to /Applications first".into()); }
             cur
         };
         let _ = Command::new(LSREGISTER).args(["-f"]).arg(&app_path).status();
@@ -120,7 +120,7 @@ pub fn set_default_file_handlers(extensions: Vec<String>) -> Result<SystemSetupS
             let clean = e.trim().trim_start_matches('.').to_ascii_lowercase();
             TRACKED_TYPES.iter().find(|(ext, _, _)| *ext == clean).map(|(_, uti, _)| *uti)
         }).collect();
-        if utis.is_empty() { return Err("请至少选择一种文件格式".into()); }
+        if utis.is_empty() { return Err("Please select at least one file format".into()); }
         let uti_lit = utis.iter().map(|u| format!("\"{u}\"")).collect::<Vec<_>>().join(", ");
         let script = format!(r#"
 import AppKit
@@ -136,8 +136,8 @@ for uti in [{uti_lit}] {{
         _ = sem.wait(timeout: .now() + 3.0)
     }}
 }}"#, app_path.to_string_lossy().replace('"', "\\\""));
-        let out = Command::new("/usr/bin/swift").args(["-e", &script]).output().map_err(|e| format!("调用系统关联接口失败: {e}"))?;
-        if !out.status.success() { return Err(format!("设置默认应用失败: {}", String::from_utf8_lossy(&out.stderr).trim())); }
+        let out = Command::new("/usr/bin/swift").args(["-e", &script]).output().map_err(|e| format!("Failed to invoke system file association API: {e}"))?;
+        if !out.status.success() { return Err(format!("Failed to set default handler: {}", String::from_utf8_lossy(&out.stderr).trim())); }
     }
     #[cfg(not(target_os = "macos"))]
     let _ = extensions;
@@ -148,7 +148,7 @@ pub fn reveal_in_applications() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let arg = if Path::new(APPS_BUNDLE).exists() { APPS_BUNDLE } else { "/Applications" };
-        Command::new("/usr/bin/open").args(["-R", arg]).status().map_err(|e| format!("打开访达失败: {e}"))?;
+        Command::new("/usr/bin/open").args(["-R", arg]).status().map_err(|e| format!("Failed to open Finder: {e}"))?;
     }
     Ok(())
 }

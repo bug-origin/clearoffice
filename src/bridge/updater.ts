@@ -1,6 +1,8 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
+import type { AppLanguage } from "@/types/app";
+import { getActiveLang, tr } from "@/i18n";
 import { isTauri } from "./tauri";
 
 export const APP_FALLBACK_VERSION = "0.2.1";
@@ -61,26 +63,26 @@ export function summarizeReleaseNotes(notes?: string): string {
     .join("\n");
 }
 
-export function formatUpdaterError(err: unknown): string {
+export function formatUpdaterError(err: unknown, lang: AppLanguage = getActiveLang()): string {
   const raw = err instanceof Error ? err.message : String(err ?? "");
   const lower = raw.toLowerCase();
-  if (!raw) return "检查更新失败，请稍后重试";
+  if (!raw) return tr(lang, "updater.err.generic");
   if (lower.includes("signature") || lower.includes("minisign") || lower.includes("pubkey")) {
-    return "安装包签名校验失败，已中止更新以保障安全";
+    return tr(lang, "updater.err.signature");
   }
   if (lower.includes("404") || lower.includes("not found") || lower.includes("release json")) {
-    return "尚未检测到可自动更新的 Release 清单（latest.json）";
+    return tr(lang, "updater.err.manifest");
   }
   if (lower.includes("timeout") || lower.includes("timed out")) {
-    return "连接 GitHub Releases 超时，请检查网络或代理后重试";
+    return tr(lang, "updater.err.timeout");
   }
   if (lower.includes("dns") || lower.includes("connect") || lower.includes("network") || lower.includes("error sending request")) {
-    return "无法连接 GitHub Releases，请检查网络连接";
+    return tr(lang, "updater.err.network");
   }
   if (lower.includes("permission") || lower.includes("read-only")) {
-    return "当前安装目录不可写，请先将 ClearOffice 安装到「应用程序」再更新";
+    return tr(lang, "updater.err.permission");
   }
-  return raw.length > 160 ? `${raw.slice(0, 160)}…` : raw;
+  return raw.length > 160 ? `${raw.slice(0, 160)}...` : raw;
 }
 
 export interface UpdaterController {

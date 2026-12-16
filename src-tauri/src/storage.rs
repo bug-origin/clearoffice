@@ -12,10 +12,16 @@ pub struct RecentFile {
     pub updated_at: u64,
 }
 
+fn default_language() -> String {
+    "en".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     pub theme: String,
+    #[serde(default = "default_language")]
+    pub language: String,
     pub ai: AiConfig,
     pub recent_files: Vec<RecentFile>,
     #[serde(default)]
@@ -26,6 +32,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             theme: "system".to_string(),
+            language: default_language(),
             ai: AiConfig::default(),
             recent_files: Vec::new(),
             onboarding_completed: false,
@@ -37,8 +44,8 @@ fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_config_dir()
-        .map_err(|e| format!("无法获取配置目录: {e}"))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("无法创建配置目录: {e}"))?;
+        .map_err(|e| format!("Failed to resolve config directory: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create config directory: {e}"))?;
     Ok(dir.join("settings.json"))
 }
 
@@ -54,8 +61,8 @@ pub fn load_settings(app: &AppHandle) -> AppSettings {
 
 pub fn save_settings(app: &AppHandle, settings: &AppSettings) -> Result<(), String> {
     let path = settings_path(app)?;
-    let json = serde_json::to_string_pretty(settings).map_err(|e| format!("序列化设置失败: {e}"))?;
-    std::fs::write(path, json).map_err(|e| format!("写入设置失败: {e}"))
+    let json = serde_json::to_string_pretty(settings).map_err(|e| format!("Failed to serialize settings: {e}"))?;
+    std::fs::write(path, json).map_err(|e| format!("Failed to write settings: {e}"))
 }
 
 pub fn record_recent_file(app: &AppHandle, file_path: &str, kind: &str) -> AppSettings {

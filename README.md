@@ -5,8 +5,12 @@
 <h1 align="center">ClearOffice</h1>
 
 <p align="center">
-  <strong>给非重度办公用户的 ~5 MB 开源轻量 Word / Excel / PowerPoint 套件</strong><br/>
-  告别高价订阅与几个 GB 的巨型安装包 · 秒开原生多窗口 · 真正能直接干活的内置 AI 副驾驶
+  <strong>English</strong> &nbsp;|&nbsp; <a href="./README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <strong>An open-source ~5 MB lightweight Word, Excel, and PowerPoint suite for everyday users</strong><br/>
+  No recurring subscriptions or multi-gigabyte installers · Instant native multi-window editing · Built-in AI Copilot that actually modifies your files
 </p>
 
 <p align="center">
@@ -20,129 +24,130 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bug-origin/clearoffice/releases/latest"><strong>下载最新正式版（macOS Apple Silicon · 已签名公证）</strong></a>
+  <a href="https://github.com/bug-origin/clearoffice/releases/latest"><strong>Download Latest Release (macOS Apple Silicon · Signed &amp; Notarized)</strong></a>
   &nbsp;·&nbsp;
-  <a href="#界面预览">界面预览</a>
+  <a href="#screenshots">Screenshots</a>
   &nbsp;·&nbsp;
-  <a href="#高频办公场景覆盖度">功能覆盖度</a>
+  <a href="#everyday-office-coverage">Feature Coverage</a>
   &nbsp;·&nbsp;
-  <a href="#内置-ai-副驾驶">AI 副驾驶</a>
+  <a href="#built-in-ai-copilot">AI Copilot</a>
 </p>
 
 ---
 
-## 界面预览
+## Screenshots
 
-| Word 文档 · A4 纸面与 AI 校对 | Excel 表格 · 虚拟网格与动态公式 |
+| Word · A4 Paper View &amp; AI Proofreading | Excel · Virtual Grid &amp; Live Formulas |
 | :---: | :---: |
 | ![ClearOffice Word](./docs/screenshots/word.png) | ![ClearOffice Excel](./docs/screenshots/excel.png) |
-| **PPT 演示 · 16:9 舞台与 AI 排版** | **偏好设置 · 外观主题与应用内更新** |
-| ![ClearOffice PPT](./docs/screenshots/slides.png) | ![ClearOffice Settings](./docs/screenshots/settings.png) |
+| **PowerPoint · 16:9 Stage &amp; AI Layouts** | **Settings · Language, Theme &amp; In-App Updates** |
+| ![ClearOffice PowerPoint](./docs/screenshots/slides.png) | ![ClearOffice Settings](./docs/screenshots/settings.png) |
 
 ---
 
-## 下载与安装
+## Download &amp; Install
 
-- **macOS（Apple Silicon）**：前往 [GitHub Releases 最新版本](https://github.com/bug-origin/clearoffice/releases/latest) 下载 `ClearOffice_*_aarch64.dmg`（仅 **~3.9 MB**，已通过 Apple Developer ID 签名与 Apple 公证），拖入「应用程序」即可直接打开。后续新版本支持在 **「偏好设置 → 通用 → 软件更新」** 中自动检测、校验签名并一键应用内升级。
-- **macOS Intel / Windows / Linux**：可克隆源码后运行 `pnpm install && pnpm tauri:build` 构建对应平台原生安装包。
+- **macOS (Apple Silicon)**: Grab `ClearOffice_*_aarch64.dmg` from [GitHub Releases](https://github.com/bug-origin/clearoffice/releases/latest) (only **~3.9 MB**, signed with Apple Developer ID and notarized by Apple), drag it into `Applications`, and open it right away. Future releases check, verify signatures, and upgrade in-app under **Settings → General → Software Update**. English is the default UI language, and you can switch between **English** and **简体中文** anytime in **Settings → General → Language**.
+- **macOS Intel / Windows / Linux**: Clone the repository and run `pnpm install && pnpm tauri:build` to build a native installer for your platform.
 
 ---
 
-## 为什么做 ClearOffice？
+## Why ClearOffice?
 
-很多时候我们并不是重度财务、排版师或 PPT 设计师，但日常总避不开这些真实场景：打开别人发来的 `.docx` 合同/方案改几段话、看一份 `.xlsx` 报价表算几个汇总公式、或者临时改几页 `.pptx` 汇报材料。
+Most people are not full-time financial modelers, typesetters, or slide designers — yet everyday work still asks you to tweak a `.docx` contract or spec, inspect an `.xlsx` quote with a few totals, or polish a `.pptx` update before a meeting.
 
-为了这 80%–90% 的高频需求，传统办公软件往往带来三个痛点：
+For that 80%–90% of everyday work, traditional office suites come with three frustrating trade-offs:
 
-1. **订阅贵、限制多**：为了偶尔编辑一下文档，动辄按年续费会员，还要忍受弹窗与云盘绑定。
-2. **安装包巨大、太吃资源**：动辄 2–4 GB 安装体积 + 常驻后台进程，打开一个小表格也要等好几秒。
-3. **内置 AI 难用且封闭**：不仅要额外买 AI 订阅，还大多只是个浮在旁边的聊天框，改完还得自己来回复制粘贴。
+1. **Costly subscriptions and nagware**: Paying annually just to open and edit documents occasionally, bundled with upsells and forced cloud accounts.
+2. **Massive footprint and slow startup**: 2–4 GB installs plus persistent background daemons that take seconds just to open a small spreadsheet.
+3. **Closed, copy-paste AI add-ons**: Locked behind another paid tier and usually stuck as a passive sidebar chat that still forces you to copy and paste every change manually.
 
-**ClearOffice 的目标很明确**：不做大而全的重型巨无霸，专注把**日常高频的 80%–90% 办公场景**做到极致轻量、秒开丝滑、完全开源免费（MIT），并配上一个**真正能直接操作文档的 AI 副驾驶**。
+**ClearOffice takes a focused path**: instead of chasing every enterprise edge case, it nails **80%–90% of everyday office workflows** in an ultra-light, instant, MIT-licensed native app — paired with an **executable AI Copilot** that can inspect and edit documents directly.
 
-| 对比维度 | 传统重型办公套件 | ClearOffice |
+| Dimension | Traditional Office Suites | ClearOffice |
 | :--- | :--- | :--- |
-| 安装包体积 | 2 GB – 4 GB+ | **~5 MB** |
-| 授权费用 | 按年付费订阅 / 广告会员 | **MIT 完全开源免费** |
-| 启动与多文档 | 较慢、内存占用高 | **Rust 原生秒开、单客户端多独立窗口** |
-| 系统集成 | 绑定全家桶更新器 | **一键设为 `.docx` / `.xlsx` / `.pptx` / `.csv` / `.md` 默认打开方式 + GitHub Releases 应用内静默签名更新** |
-| AI 能力 | 需额外付费订阅，模型封闭 | **免费自选本地模型 / 本机 CLI Agent / 自带 API Key，结果一键落盘可撤销** |
+| Installer size | 2 GB – 4 GB+ | **~5 MB** |
+| Licensing | Annual subscription / ad-supported | **100% open source (MIT)** |
+| Startup &amp; windows | Heavy RAM usage, slow launch | **Instant Rust native startup, one app with standalone document windows** |
+| OS integration | Heavy suite-wide updaters | **One-click default app setup for `.docx` / `.xlsx` / `.pptx` / `.csv` / `.md` + signed in-app updates via GitHub Releases** |
+| UI language | Often separate language packs | **Built-in English (default) &amp; Simplified Chinese with instant switching** |
+| AI integration | Extra subscription, locked models | **Bring your own local models, local CLI agents, or cloud API keys — direct one-click actions with full `⌘Z` undo** |
 
 ---
 
-## 高频办公场景覆盖度
+## Everyday Office Coverage
 
-ClearOffice 坚持**「高频场景做透，低频重度场景果断舍弃」**，换取极致的体积与流畅度：
+ClearOffice intentionally focuses on **high-frequency daily tasks** and skips heavy enterprise bloat to stay tiny and fast:
 
-| 套件模块 | 支持格式 | 日常高频场景覆盖度 | 已完整覆盖的核心能力 | 刻意不做（低频重度） |
+| App | Formats | Daily Use Coverage | Covered Core Capabilities | Intentionally Out of Scope |
 | :--- | :--- | :---: | :--- | :--- |
-| **Word 文档** | `.docx`<br/>`.md` `.txt` | **~90%** | A4 纸面与宽屏流式视图、大纲目录跳转、多级标题/字号（12–36px）/行距/打印页眉页脚、粗/斜/下划线/删除线/字色/高亮/对齐、有序/无序/可勾选待办清单（`☐`/`☑`）、完整表格行列增删、本地/剪贴板/拖拽插图与缩放、超链接、`/` 斜杠命令、查找替换、打印/导出 PDF | VBA 宏、邮件合并、复杂多栏分节排版、多人批注修订追踪 |
-| **Excel 表格** | `.xlsx`<br/>`.csv` `.tsv` | **~90%** | 10 万行 Canvas 2D 虚拟网格（$O(\log K)$ 稀疏前缀和定位）、**59 个内置公式**（`SUM`/`AVERAGE`/`SUMIFS`/`COUNTIFS`/`AVERAGEIF`/`XLOOKUP`/`VLOOKUP`/`INDEX+MATCH`/`IF`/`IFERROR`/`IFNA`/`TEXTJOIN`/`DATEDIF` 等与跨表引用）、拖拽自动填充、行列增删、合并单元格、冻结首行、按列排序与筛选、数值/货币/百分比格式、`⌘F` 查找替换、多工作表、纯 SVG 柱/折/饼图预览与导出 PNG | VBA 宏、Power Query / Power Pivot、复杂动态透视表、外部数据库连接 |
-| **PPT 演示** | `.pptx` | **~88%** | 左侧缩略图管理（新建/复制/换序/删除）、16:9 编辑舞台、文本框/6 种图形/表格/图片（支持粘贴与拖拽）、GPU `translate3d` 零重渲染拖拽/缩放/旋转、`Shift` 多选与框选、6 向对齐、图层顺序、跨页复制粘贴、主题背景、演讲者备注、全屏放映模式（键盘翻页 + 备注浮层）、多页打印导出 PDF | 复杂时间轴路径动画、3D 切换特效、音视频剪辑、SmartArt 专有编辑、母版编程 |
+| **Word** | `.docx`<br/>`.md` `.txt` | **~90%** | A4 paper &amp; wide flow views, live document outline, headings/font sizes (12–36px)/line height/print headers &amp; footers, bold/italic/underline/strike/colors/highlights/alignment, ordered/unordered/checkable task lists (`☐`/`☑`), table row/column editing, local/clipboard/drag-drop images with resizing, hyperlinks, `/` slash commands, find &amp; replace, print/export PDF | VBA macros, mail merge, complex multi-column sections, multi-user track changes |
+| **Excel** | `.xlsx`<br/>`.csv` `.tsv` | **~90%** | 100k-row Canvas 2D virtual grid ($O(\log K)$ sparse prefix-sum indexing), **59 built-in formulas** (`SUM`/`AVERAGE`/`SUMIFS`/`COUNTIFS`/`AVERAGEIF`/`XLOOKUP`/`VLOOKUP`/`INDEX+MATCH`/`IF`/`IFERROR`/`IFNA`/`TEXTJOIN`/`DATEDIF` + cross-sheet refs), drag autofill, row/column insert &amp; delete, merged cells, freeze top row, column sort &amp; filter, number/currency/percent formats, `⌘F` find &amp; replace, multi-sheet tabs, pure SVG bar/line/pie charts with PNG export | VBA macros, Power Query / Power Pivot, complex dynamic pivot tables, external DB connections |
+| **PowerPoint** | `.pptx` | **~88%** | Left slide filmstrip (add/duplicate/reorder/delete), 16:9 stage, text boxes/6 shapes/tables/images (paste &amp; drag-drop), GPU `translate3d` zero-rerender drag/resize/rotate, `Shift` multi-select &amp; marquee selection, 6-way alignment, layer order, cross-slide copy/paste, theme backgrounds, speaker notes, fullscreen presentation mode (keyboard nav + notes overlay), multi-slide print/export PDF | Complex timeline path animations, 3D transitions, audio/video editing, proprietary SmartArt editing, master-slide scripting |
 
 ---
 
-## 内置 AI 副驾驶
+## Built-in AI Copilot
 
-按下 `⌘⇧A` 随时呼出。ClearOffice 的 AI 不只是聊两句给建议，而是**读懂整份文档/全表数据/整套幻灯片后，直接输出可检查、一键执行、且支持 `⌘Z` 撤销的多步操作方案**：
+Press `⌘⇧A` anywhere to open the Copilot sidebar. Rather than giving generic chat advice, ClearOffice reads your full document, spreadsheet statistics, or slide deck and outputs **inspectable, one-click action plans with full `⌘Z` undo**:
 
-- **Word 智能写作与校对**
-  - 自动携带文档大纲、表格结构与划选文本；
-  - **全篇精准校对**：找出错别字、语病与术语不统一，列出精确 `原词 → 修正` 清单，一键批量替换；
-  - **可视化 Diff 对比改写**：划选段落做润色/精简/翻译时，直接在侧栏展示红删绿增的逐词对比，确认后再应用；
-  - **执行摘要与待办**：一键提炼核心结论 + 可勾选 `☐` 待办清单插入文档开头，或一键将杂乱草稿结构化重组。
-- **Excel 数据分析与自动建模**
-  - 自动扫描至多 2,000 行构建**全表列统计画像**，自动捕获 `#DIV/0!` / `#REF!` / `#NAME?` 等公式错误与精确坐标；
-  - **一键执行动作**：按精确单元格坐标写入动态公式（绝不写死静态结果）、按范围设置货币/百分比格式与异常标红、一键新建带跨表公式的「汇总分析」工作表、直接生成并弹出柱状图 / 折线图 / 饼图、按列排序。
-- **PPT 演示生成与视觉升级**
-  - 支持 6 种高密度专业版式（含 `metrics` 大数字 KPI 指标卡、双栏对比、表格、封面与总结）；
-  - **一键执行动作**：根据主题生成 6 页完整演示、**原地精简并升级当前页排版**、AI 一键统一全套幻灯片视觉配色主题、一次性为全部页面批量写入口语化演讲者备注。
+- **Word Writing &amp; Proofreading**
+  - Automatically reads headings, tables, and your active text selection.
+  - **Full-document proofreading**: Surfaces typos, awkward phrasing, and inconsistent terminology as exact `Original → Replacement` pairs with one-click batch apply.
+  - **Visual diff rewrites**: Polishing, shortening, or translating selected paragraphs shows an inline word-by-word red/green diff before applying.
+  - **Executive summary &amp; action items**: Extracts key takeaways plus checkable `☐` tasks at the top of the document, or restructures messy notes into clean sections.
+- **Excel Analysis &amp; Automated Modeling**
+  - Scans up to 2,000 rows to build **per-column statistical profiles** and automatically flags formula errors (`#DIV/0!`, `#REF!`, `#NAME?`) with exact cell coordinates.
+  - **Executable actions**: Writes live formulas to exact cells (never hardcoded numbers), applies currency/percentage formatting and anomaly highlights by range, creates a new cross-sheet summary tab, generates SVG bar/line/pie charts, and sorts columns.
+- **PowerPoint Deck Generation &amp; Visual Upgrade**
+  - Supports 6 high-density layouts (`cover`, `bullets`, `two_col`, `metrics` KPI cards, `table`, `closing`).
+  - **Executable actions**: Generates a 6-slide presentation from a topic, **tightens and upgrades the current slide layout in place**, applies a unified color palette across the whole deck, and batch-writes natural speaker notes for every slide.
 
-### 4 种开放式模型接入（零绑定，密钥仅存本机）
+### 4 Open Model Backends (Zero Lock-In, Keys Stay Local)
 
-| 接入模式 | 支持对象 | 适用人群 |
+| Backend Mode | Supported Providers | Best For |
 | :--- | :--- | :--- |
-| **自动本地（默认）** | 自动探测本机运行中的 **Ollama** / **LM Studio** | 零配置、完全离线隐私 |
-| **本地 / 局域网服务** | Ollama、LM Studio、vLLM、任意内网服务 | 局域网 GPU 共享 |
-| **本机 CLI Agent** | **Claude Code (`claude`)、Codex (`codex`)、Antigravity (`agy`)、OpenCode、Gemini CLI** 及自定义 CLI | 直接复用本机已登录订阅，无需另买 API Key（空目录沙箱隔离） |
-| **自定义云端 API** | OpenAI、Claude（原生协议）、Gemini、DeepSeek、OpenRouter 及任意兼容中转 | 自带 Key 按量付费，内置一键拉取模型与流式测速诊断 |
+| **Auto Local (Default)** | Auto-detects running **Ollama** or **LM Studio** on your machine | Zero setup, 100% offline privacy |
+| **Local / LAN Server** | Ollama, LM Studio, vLLM, or any OpenAI-compatible LAN server | Shared local GPU workstation |
+| **Local CLI Agents** | **Claude Code (`claude`), Codex (`codex`), Antigravity (`agy`), OpenCode, Gemini CLI**, or any custom CLI | Reuse existing CLI logins without buying extra API keys (sandboxed in an empty temp dir) |
+| **Custom Cloud API** | OpenAI, Anthropic Claude (native protocol), Gemini, DeepSeek, OpenRouter, or compatible proxies | Bring your own API key with built-in model fetch &amp; streaming diagnostics |
 
 ---
 
-## 技术栈
+## Tech Stack
 
-| 层级 | 选型 |
+| Layer | Technology |
 | :--- | :--- |
-| 桌面容器 | Tauri 2 (Rust) |
-| 前端 UI | React 19 + TypeScript + [Mason UI](https://github.com/bug-origin/mason-ui) + Motion + Tailwind CSS v4 |
-| 文档 / 表格 / 演示内核 | 自研轻量富文本内核 + Canvas 2D 虚拟网格 & 预编译 AST 公式引擎 + 16:9 演示舞台 |
-| OOXML 格式引擎 | Rust 原生读写（`zip` + `quick-xml`，零临时分配 `std::fmt::Write` 序列化） |
-| AI 代理 | Rust `reqwest` SSE 流式引擎 + 本机 CLI Agent 沙箱适配器 |
+| Desktop shell | Tauri 2 (Rust) |
+| Frontend UI | React 19 + TypeScript + [Mason UI](https://github.com/bug-origin/mason-ui) + Motion + Tailwind CSS v4 |
+| Document / Sheet / Slides engines | Custom lightweight rich-text engine + Canvas 2D virtual grid &amp; compiled AST formula engine + 16:9 slide stage |
+| OOXML engine | Native Rust read/write (`zip` + `quick-xml`, zero-temp-allocation `std::fmt::Write` serialization) |
+| AI runtime | Rust `reqwest` SSE streaming proxy + sandboxed local CLI agent adapter |
 
-## 本地开发与构建
+## Local Development &amp; Build
 
-前置环境：Node.js 20+、`pnpm`、Rust 工具链（`rustc` / `cargo`）。
+Prerequisites: Node.js 20+, `pnpm`, and the Rust toolchain (`rustc` / `cargo`).
 
 ```bash
-# 安装依赖
+# Install dependencies
 pnpm install
 
-# 启动 Tauri 桌面端开发模式
+# Launch Tauri desktop dev mode
 pnpm tauri:dev
 
-# 运行前端单测、性能基准测试与 Rust OOXML 往返测试
+# Run frontend unit tests, performance benchmarks, and Rust OOXML roundtrip tests
 pnpm test
 cd src-tauri && cargo test
 
-# 构建生产安装包（macOS .app / .dmg，Windows .msi / .exe，Linux .AppImage / .deb）
+# Build a production installer (macOS .app / .dmg, Windows .msi / .exe, Linux .AppImage / .deb)
 pnpm tauri:build
 
-# 或构建带 Apple 签名公证与 Tauri 应用内更新清单（latest.json）的 macOS 发布包
+# Or build an Apple-signed, notarized macOS release with Tauri in-app update manifest (latest.json)
 APPLE_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 APPLE_NOTARY_PROFILE="your-notary-profile" \
 ./scripts/release.sh
 ```
 
-## 开源协议
+## License
 
 [MIT License](./LICENSE)

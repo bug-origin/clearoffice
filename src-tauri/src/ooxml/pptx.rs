@@ -474,8 +474,8 @@ fn parse_slide_xml(
 }
 
 pub fn read_pptx(path: &Path, title: &str) -> Result<LiteDeck, String> {
-    let file = File::open(path).map_err(|e| format!("无法打开 PPTX 文件: {e}"))?;
-    let mut archive = ZipArchive::new(file).map_err(|e| format!("PPTX 压缩包无效: {e}"))?;
+    let file = File::open(path).map_err(|e| format!("Failed to open PPTX file: {e}"))?;
+    let mut archive = ZipArchive::new(file).map_err(|e| format!("Invalid PPTX archive: {e}"))?;
     let theme = read_zip_string(&mut archive, "ppt/theme/theme1.xml").map(|s| parse_theme_colors(&s)).unwrap_or_else(default_theme_colors);
     let master_bg = read_zip_string(&mut archive, "ppt/slideMasters/slideMaster1.xml").and_then(|s| parse_background_only(&s, &theme));
     let pres_rels = read_zip_string(&mut archive, "ppt/_rels/presentation.xml.rels").map(|s| parse_rels(&s)).unwrap_or_default();
@@ -555,7 +555,7 @@ fn write_xfrm(out: &mut String, x: f64, y: f64, w: f64, h: f64, rotation: Option
 }
 
 pub fn write_pptx(path: &Path, deck: &LiteDeck) -> Result<(), String> {
-    let file = File::create(path).map_err(|e| format!("无法创建 PPTX 文件: {e}"))?;
+    let file = File::create(path).map_err(|e| format!("Failed to create PPTX file: {e}"))?;
     let mut zip = ZipWriter::new(file);
     let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
@@ -718,7 +718,7 @@ pub fn write_pptx(path: &Path, deck: &LiteDeck) -> Result<(), String> {
             write_zip_entry(&mut zip, &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"), nrels.as_bytes(), opts)?;
         }
     }
-    zip.finish().map_err(|e| format!("保存 PPTX 压缩包失败: {e}"))?;
+    zip.finish().map_err(|e| format!("Failed to finalize PPTX archive: {e}"))?;
     Ok(())
 }
 
@@ -737,42 +737,42 @@ mod tests {
     fn pptx_roundtrip_text_shapes_table_image_and_notes() {
         let data_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==".to_string();
         let deck = LiteDeck {
-            title: "季度产品发布".into(), width: 960.0, height: 540.0,
+            title: "Quarterly Launch".into(), width: 960.0, height: 540.0,
             slides: vec![
                 LiteSlide {
-                    id: "slide-1".into(), background: Some("#14171A".into()), notes: Some("开场强调极简体验与独立窗口。".into()),
+                    id: "slide-1".into(), background: Some("#14171A".into()), notes: Some("Highlight lightweight experience and independent windows.".into()),
                     elements: vec![
-                        SlideElement::Text { id: "t1".into(), x: 80.0, y: 120.0, w: 800.0, h: 90.0, rotation: None, text: "ClearOffice 轻量演示引擎".into(), font_size: Some(40.0), bold: Some(true), italic: None, underline: None, color: Some("#FFFFFF".into()), align: Some("center".into()), valign: Some("middle".into()), bullet: None, fill: None, stroke: None, border_radius: None },
-                        SlideElement::Text { id: "t2".into(), x: 100.0, y: 240.0, w: 420.0, h: 180.0, rotation: None, text: "秒级冷启动\n原生 PPTX 双向兼容\n内置 AI 一键生稿".into(), font_size: Some(20.0), bold: None, italic: None, underline: None, color: Some("#E2E8F0".into()), align: Some("left".into()), valign: Some("top".into()), bullet: Some(true), fill: None, stroke: None, border_radius: None },
-                        SlideElement::Shape { id: "s1".into(), x: 560.0, y: 250.0, w: 280.0, h: 120.0, rotation: None, shape_kind: "roundRect".into(), fill: Some("#D97706".into()), stroke: Some("#F59E0B".into()), stroke_width: Some(2.0), text: Some("5MB 极简体积".into()), font_size: Some(18.0), bold: Some(true), italic: None, color: Some("#FFFFFF".into()), align: Some("center".into()) },
+                        SlideElement::Text { id: "t1".into(), x: 80.0, y: 120.0, w: 800.0, h: 90.0, rotation: None, text: "ClearOffice Lightweight Deck Engine".into(), font_size: Some(40.0), bold: Some(true), italic: None, underline: None, color: Some("#FFFFFF".into()), align: Some("center".into()), valign: Some("middle".into()), bullet: None, fill: None, stroke: None, border_radius: None },
+                        SlideElement::Text { id: "t2".into(), x: 100.0, y: 240.0, w: 420.0, h: 180.0, rotation: None, text: "Instant startup\nNative PPTX roundtrip\nBuilt-in AI drafting".into(), font_size: Some(20.0), bold: None, italic: None, underline: None, color: Some("#E2E8F0".into()), align: Some("left".into()), valign: Some("top".into()), bullet: Some(true), fill: None, stroke: None, border_radius: None },
+                        SlideElement::Shape { id: "s1".into(), x: 560.0, y: 250.0, w: 280.0, h: 120.0, rotation: None, shape_kind: "roundRect".into(), fill: Some("#D97706".into()), stroke: Some("#F59E0B".into()), stroke_width: Some(2.0), text: Some("5MB Footprint".into()), font_size: Some(18.0), bold: Some(true), italic: None, color: Some("#FFFFFF".into()), align: Some("center".into()) },
                         SlideElement::Shape { id: "l1".into(), x: 80.0, y: 220.0, w: 800.0, h: 4.0, rotation: None, shape_kind: "line".into(), fill: None, stroke: Some("#334155".into()), stroke_width: Some(2.0), text: None, font_size: None, bold: None, italic: None, color: None, align: None },
                     ],
                 },
                 LiteSlide {
                     id: "slide-2".into(), background: Some("#FFFFFF".into()), notes: None,
                     elements: vec![
-                        SlideElement::Image { id: "i1".into(), x: 60.0, y: 80.0, w: 220.0, h: 180.0, rotation: None, data_url: data_url.clone(), alt: Some("演示配图".into()), border_radius: Some(12.0) },
-                        SlideElement::Table { id: "tbl1".into(), x: 320.0, y: 80.0, w: 580.0, h: 220.0, rotation: None, rows: vec![vec!["指标".into(), "传统套件".into(), "ClearOffice".into()], vec!["安装包体积".into(), "2.5 GB".into(), "5 MB".into()], vec!["启动耗时".into(), "3-5 s".into(), "< 0.3 s".into()]], header_row: Some(true), font_size: Some(14.0), header_bg: Some("#FEF3C7".into()), border_color: Some("#CBD5E1".into()), text_color: Some("#1E293B".into()) },
+                        SlideElement::Image { id: "i1".into(), x: 60.0, y: 80.0, w: 220.0, h: 180.0, rotation: None, data_url: data_url.clone(), alt: Some("Demo Visual".into()), border_radius: Some(12.0) },
+                        SlideElement::Table { id: "tbl1".into(), x: 320.0, y: 80.0, w: 580.0, h: 220.0, rotation: None, rows: vec![vec!["Metric".into(), "Legacy Suite".into(), "ClearOffice".into()], vec!["Bundle Size".into(), "2.5 GB".into(), "5 MB".into()], vec!["Startup Time".into(), "3-5 s".into(), "< 0.3 s".into()]], header_row: Some(true), font_size: Some(14.0), header_bg: Some("#FEF3C7".into()), border_color: Some("#CBD5E1".into()), text_color: Some("#1E293B".into()) },
                     ],
                 },
             ],
         };
         let tmp = std::env::temp_dir().join("clearoffice_test_roundtrip.pptx");
         write_pptx(&tmp, &deck).expect("write_pptx");
-        let parsed = read_pptx(&tmp, "季度产品发布").expect("read_pptx");
+        let parsed = read_pptx(&tmp, "Quarterly Launch").expect("read_pptx");
         let _ = std::fs::remove_file(&tmp);
 
         assert_eq!((parsed.width, parsed.height, parsed.slides.len()), (960.0, 540.0, 2));
         let (s1, s2) = (&parsed.slides[0], &parsed.slides[1]);
         assert_eq!(s1.background.as_deref(), Some("#14171A"));
-        assert_eq!(s1.notes.as_deref(), Some("开场强调极简体验与独立窗口。"));
+        assert_eq!(s1.notes.as_deref(), Some("Highlight lightweight experience and independent windows."));
         assert_eq!(s1.elements.len(), 4);
-        match &s1.elements[0] { SlideElement::Text { text, font_size, bold, color, align, .. } => { assert_eq!(text, "ClearOffice 轻量演示引擎"); assert_eq!(*font_size, Some(40.0)); assert_eq!(*bold, Some(true)); assert_eq!(color.as_deref(), Some("#FFFFFF")); assert_eq!(align.as_deref(), Some("center")); } other => panic!("{other:?}") }
-        match &s1.elements[1] { SlideElement::Text { text, bullet, .. } => { assert!(text.contains("原生 PPTX 双向兼容")); assert_eq!(*bullet, Some(true)); } other => panic!("{other:?}") }
-        match &s1.elements[2] { SlideElement::Shape { shape_kind, fill, text, .. } => { assert_eq!(shape_kind, "roundRect"); assert_eq!(fill.as_deref(), Some("#D97706")); assert_eq!(text.as_deref(), Some("5MB 极简体积")); } other => panic!("{other:?}") }
+        match &s1.elements[0] { SlideElement::Text { text, font_size, bold, color, align, .. } => { assert_eq!(text, "ClearOffice Lightweight Deck Engine"); assert_eq!(*font_size, Some(40.0)); assert_eq!(*bold, Some(true)); assert_eq!(color.as_deref(), Some("#FFFFFF")); assert_eq!(align.as_deref(), Some("center")); } other => panic!("{other:?}") }
+        match &s1.elements[1] { SlideElement::Text { text, bullet, .. } => { assert!(text.contains("Native PPTX roundtrip")); assert_eq!(*bullet, Some(true)); } other => panic!("{other:?}") }
+        match &s1.elements[2] { SlideElement::Shape { shape_kind, fill, text, .. } => { assert_eq!(shape_kind, "roundRect"); assert_eq!(fill.as_deref(), Some("#D97706")); assert_eq!(text.as_deref(), Some("5MB Footprint")); } other => panic!("{other:?}") }
         match &s1.elements[3] { SlideElement::Shape { shape_kind, stroke, .. } => { assert_eq!(shape_kind, "line"); assert_eq!(stroke.as_deref(), Some("#334155")); } other => panic!("{other:?}") }
         assert_eq!((s2.background.as_deref(), s2.elements.len()), (Some("#FFFFFF"), 2));
-        match &s2.elements[0] { SlideElement::Image { data_url: u, alt, border_radius, .. } => { assert_eq!(u, &data_url); assert_eq!(alt.as_deref(), Some("演示配图")); assert_eq!(*border_radius, Some(12.0)); } other => panic!("{other:?}") }
-        match &s2.elements[1] { SlideElement::Table { rows, header_bg, .. } => { assert_eq!(rows.len(), 3); assert_eq!(rows[0], vec!["指标", "传统套件", "ClearOffice"]); assert_eq!(rows[1][2], "5 MB"); assert_eq!(header_bg.as_deref(), Some("#FEF3C7")); } other => panic!("{other:?}") }
+        match &s2.elements[0] { SlideElement::Image { data_url: u, alt, border_radius, .. } => { assert_eq!(u, &data_url); assert_eq!(alt.as_deref(), Some("Demo Visual")); assert_eq!(*border_radius, Some(12.0)); } other => panic!("{other:?}") }
+        match &s2.elements[1] { SlideElement::Table { rows, header_bg, .. } => { assert_eq!(rows.len(), 3); assert_eq!(rows[0], vec!["Metric", "Legacy Suite", "ClearOffice"]); assert_eq!(rows[1][2], "5 MB"); assert_eq!(header_bg.as_deref(), Some("#FEF3C7")); } other => panic!("{other:?}") }
     }
 }

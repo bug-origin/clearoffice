@@ -3,6 +3,7 @@ import { MasonProvider } from "@mason-ui/react/provider";
 import { setMasonStoneFinish, setMasonTheme } from "@mason-ui/react/theme";
 import type { AppSettings, SettingsSection, WindowMode } from "@/types/app";
 import { defaultSettings, getSettings, onSettingsUpdated, openOnboardingWindow, openSettingsWindow, updateSettings } from "@/bridge/tauri";
+import { I18nProvider, localeTag, normalizeLanguage, setActiveLang } from "@/i18n";
 
 const LauncherView = lazy(() => import("@/components/LauncherView").then((m) => ({ default: m.LauncherView })));
 const WordEditorWindow = lazy(() => import("@/editors/word/WordEditorWindow").then((m) => ({ default: m.WordEditorWindow })));
@@ -31,11 +32,17 @@ export function App() {
 
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [isDark, setIsDark] = useState(() => resolveDark("system"));
+  const lang = normalizeLanguage(settings.language);
+
+  useEffect(() => {
+    setActiveLang(lang);
+    document.documentElement.lang = localeTag(lang);
+  }, [lang]);
 
   useEffect(() => {
     let alive = true;
-    getSettings().then((s) => alive && setSettings(s));
-    const unsub = onSettingsUpdated((s) => alive && setSettings(s));
+    getSettings().then((s) => alive && setSettings({ ...defaultSettings(), ...s, language: normalizeLanguage(s.language) }));
+    const unsub = onSettingsUpdated((s) => alive && setSettings({ ...defaultSettings(), ...s, language: normalizeLanguage(s.language) }));
     return () => { alive = false; unsub(); };
   }, []);
 
@@ -69,25 +76,27 @@ export function App() {
   const saveSettings = async (next: AppSettings) => { setSettings(next); await updateSettings(next); };
 
   return (
-    <MasonProvider locale="zh-CN" toaster={{ position: "bottom-right" }}>
-      <Suspense fallback={<div className="h-screen w-screen bg-mason-canvas" />}>
-        {params.mode === "word" && <WordEditorWindow initialPath={params.path} settings={settings} onOpenSettings={() => openSettingsWindow("ai")} />}
-        {params.mode === "sheet" && <SheetEditorWindow initialPath={params.path} settings={settings} isDark={isDark} onOpenSettings={() => openSettingsWindow("ai")} />}
-        {params.mode === "slides" && <SlidesEditorWindow initialPath={params.path} settings={settings} onOpenSettings={() => openSettingsWindow("ai")} />}
-        {params.mode === "launcher" && (
-          <LauncherView
-            settings={settings}
-            isDark={isDark}
-            onToggleTheme={() => saveSettings({ ...settings, theme: isDark ? "light" : "dark" })}
-            onOpenSettings={(sec) => openSettingsWindow(sec ?? "general")}
-            onOpenOnboarding={openOnboardingWindow}
-            onRemoveRecent={(path) => saveSettings({ ...settings, recentFiles: settings.recentFiles.filter((f) => f.path !== path) })}
-          />
-        )}
-        {params.mode === "settings" && <SettingsWindow initialSection={params.section} settings={settings} onSave={saveSettings} />}
-        {params.mode === "onboarding" && <OnboardingWindow settings={settings} onUpdateSettings={saveSettings} />}
-      </Suspense>
-    </MasonProvider>
+    <I18nProvider language={lang}>
+      <MasonProvider locale={localeTag(lang)} toaster={{ position: "bottom-right" }}>
+        <Suspense fallback={<div className="h-screen w-screen bg-mason-canvas" />}>
+          {params.mode === "word" && <WordEditorWindow initialPath={params.path} settings={settings} onOpenSettings={() => openSettingsWindow("ai")} />}
+          {params.mode === "sheet" && <SheetEditorWindow initialPath={params.path} settings={settings} isDark={isDark} onOpenSettings={() => openSettingsWindow("ai")} />}
+          {params.mode === "slides" && <SlidesEditorWindow initialPath={params.path} settings={settings} onOpenSettings={() => openSettingsWindow("ai")} />}
+          {params.mode === "launcher" && (
+            <LauncherView
+              settings={settings}
+              isDark={isDark}
+              onToggleTheme={() => saveSettings({ ...settings, theme: isDark ? "light" : "dark" })}
+              onOpenSettings={(sec) => openSettingsWindow(sec ?? "general")}
+              onOpenOnboarding={openOnboardingWindow}
+              onRemoveRecent={(path) => saveSettings({ ...settings, recentFiles: settings.recentFiles.filter((f) => f.path !== path) })}
+            />
+          )}
+          {params.mode === "settings" && <SettingsWindow initialSection={params.section} settings={settings} onSave={saveSettings} />}
+          {params.mode === "onboarding" && <OnboardingWindow settings={settings} onUpdateSettings={saveSettings} />}
+        </Suspense>
+      </MasonProvider>
+    </I18nProvider>
   );
 }
 export default App;

@@ -4,6 +4,7 @@ export type DocKind = "word" | "sheet" | "slides";
 export type WindowMode = "launcher" | "word" | "sheet" | "slides" | "settings" | "onboarding";
 export type SettingsSection = "general" | "ai" | "associations" | "shortcuts";
 export type ThemeMode = "system" | "light" | "dark";
+export type AppLanguage = "en" | "zh";
 
 export interface RecentFile {
   path: string;
@@ -14,6 +15,7 @@ export interface RecentFile {
 
 export interface AppSettings {
   theme: ThemeMode;
+  language: AppLanguage;
   ai: AiConfig;
   recentFiles: RecentFile[];
   onboardingCompleted: boolean;

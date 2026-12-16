@@ -1,4 +1,5 @@
 import type { CellStyle, LiteWorkbook } from "@/types/sheet";
+import { getActiveLang } from "@/i18n";
 
 export type CellScalar = number | string | boolean | null;
 export interface EvalResult { value: CellScalar; error?: string; }
@@ -35,8 +36,8 @@ export function shiftFormula(formula: string, dRow: number, dCol: number): strin
   });
 }
 
-const FMT_2 = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const FMT_0 = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const FMT_2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const FMT_0 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function formatDisplayValue(result: EvalResult, style?: CellStyle): string {
   if (result.error) return result.error;
@@ -47,8 +48,11 @@ export function formatDisplayValue(result: EvalResult, style?: CellStyle): strin
   if (!Number.isFinite(v)) return "#NUM!";
   const fmt = style?.format ?? "general", dec = style?.decimals;
   if (fmt === "percent") return `${(v * 100).toFixed(dec ?? 1)}%`;
-  if (fmt === "currency") return `¥${dec === undefined || dec === 2 ? FMT_2.format(v) : v.toLocaleString("zh-CN", { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
-  if (fmt === "number") return dec === undefined ? (Number.isInteger(v) ? FMT_0.format(v) : FMT_2.format(v)) : v.toLocaleString("zh-CN", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  if (fmt === "currency") {
+    const sym = getActiveLang() === "zh" ? "¥" : "$";
+    return `${sym}${dec === undefined || dec === 2 ? FMT_2.format(v) : v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+  }
+  if (fmt === "number") return dec === undefined ? (Number.isInteger(v) ? FMT_0.format(v) : FMT_2.format(v)) : v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
   return String(Math.round(v * 1e10) / 1e10);
 }
 

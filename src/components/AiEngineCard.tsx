@@ -9,21 +9,22 @@ import { masonEaseOut } from "@mason-ui/react/motion";
 import { AlertTriangle, ArrowDownCircle, ArrowRight, Check, CheckCircle2, Eye, EyeOff, Globe, RefreshCw, Server, ShieldCheck, Sparkles, Terminal, Trash2, Zap } from "lucide-react";
 import {
   CUSTOM_API_PRESETS, DEFAULT_LMSTUDIO_URL, DEFAULT_OLLAMA_URL, LOCAL_AGENTS,
-  detectLocalScope, detectWireProtocolLabel, formatActiveAiSummary, formatBytes, matchCustomPreset,
+  detectLocalScope, detectWireProtocolLabel, formatActiveAiSummary, formatBytes, getLocalAgentDisplayName, matchCustomPreset,
   type AiConfig, type AiDiagnosticResult, type AiProviderMode, type DiscoveredLocalAgent, type LocalAgentModelOption, type LocalServerProbeSnapshot,
 } from "@/types/ai";
 import { fetchAntigravityModels, fetchRemoteModels, probeLocalAgents, probeLocalServers, runAiDiagnostic } from "@/bridge/tauri";
+import { useI18n, type MessageKey } from "@/i18n";
 
-const MODES: Array<{ id: AiProviderMode; label: string; icon: typeof Sparkles }> = [
-  { id: "auto", label: "自动本地", icon: Sparkles },
-  { id: "localServer", label: "本地服务", icon: Server },
-  { id: "localAgent", label: "本地 Agent", icon: Terminal },
-  { id: "customAPI", label: "自定义 API", icon: Globe },
+const MODES: Array<{ id: AiProviderMode; labelKey: MessageKey; icon: typeof Sparkles }> = [
+  { id: "auto", labelKey: "ai.mode.auto", icon: Sparkles },
+  { id: "localServer", labelKey: "ai.mode.localServer", icon: Server },
+  { id: "localAgent", labelKey: "ai.mode.localAgent", icon: Terminal },
+  { id: "customAPI", labelKey: "ai.mode.customAPI", icon: Globe },
 ];
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex items-center gap-2">
-    <label className="w-14 text-[11.5px] text-mason-muted shrink-0">{label}</label>
+    <label className="w-16 text-[11.5px] text-mason-muted shrink-0">{label}</label>
     {children}
   </div>
 );
@@ -36,6 +37,7 @@ const Pill = ({ label, active, onlineDot, onClick }: { label: string; active: bo
 );
 
 export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onApplyAi: (nextAi: AiConfig) => Promise<void> | void }) {
+  const { lang, t } = useI18n();
   const [draft, setDraft] = useState<AiConfig>(activeAi);
   const [keyDraft, setKeyDraft] = useState("");
   const [showKey, setShowKey] = useState(false);
@@ -75,10 +77,10 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
       : draft.customApiBaseUrl !== activeAi.customApiBaseUrl || draft.customApiModel !== activeAi.customApiModel || draft.customApiKey !== activeAi.customApiKey || hasPendingKey
   );
 
-  const activeSummary = formatActiveAiSummary(activeAi);
+  const activeSummary = formatActiveAiSummary(activeAi, lang);
   const activePreset = matchCustomPreset(draft.customApiBaseUrl);
-  const wireProto = detectWireProtocolLabel(draft.customApiBaseUrl);
-  const localScope = detectLocalScope(draft.localServerBaseUrl);
+  const wireProto = detectWireProtocolLabel(draft.customApiBaseUrl, lang);
+  const localScope = detectLocalScope(draft.localServerBaseUrl, lang);
   const ollamaModels = localSnap.models.filter((m) => m.engine === "ollama");
   const lmModels = localSnap.models.filter((m) => m.engine === "lmStudio");
   const selMeta = LOCAL_AGENTS.find((a) => a.kind === draft.localAgentKind) ?? LOCAL_AGENTS[0];
@@ -98,7 +100,7 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
     <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
       {includeAutoHot && (
         <Button variant={!draft.localServerModel.trim() ? "primary" : "secondary"} size="sm" onPress={() => setDraft((p) => ({ ...p, localServerBaseUrl: "", localServerModel: "" }))} className="h-7 px-2.5 text-[11px] shrink-0">
-          <Zap className="w-3 h-3" />自动热模型
+          <Zap className="w-3 h-3" />{t("ai.autoHotModel")}
         </Button>
       )}
       {localSnap.models.map((m) => {
@@ -118,8 +120,8 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
   return (
     <Surface variant="plate" radius="lg" padding="none" className="overflow-hidden">
       <div className="px-4 py-3 border-b border-mason-divider flex items-center justify-between gap-3">
-        <span className="text-[12.5px] font-semibold text-mason-ink">AI 引擎</span>
-        <Badge tone={activeSummary.ready ? "emerald" : "amber"} dot mono className="max-w-[260px] truncate">当前：{activeSummary.label}</Badge>
+        <span className="text-[12.5px] font-semibold text-mason-ink">{t("ai.engineTitle")}</span>
+        <Badge tone={activeSummary.ready ? "emerald" : "amber"} dot mono className="max-w-[260px] truncate">{t("ai.currentPrefix", { label: activeSummary.label })}</Badge>
       </div>
 
       <div className="px-3.5 py-3 border-b border-mason-divider">
@@ -137,13 +139,13 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
           fullWidth
           size="sm"
           layoutId="masonAiModeTab"
-          ariaLabel="选择 AI 接入模式"
-          options={MODES.map(({ id, label, icon: Icon }) => ({
+          ariaLabel={t("ai.modeAria")}
+          options={MODES.map(({ id, labelKey, icon: Icon }) => ({
             id,
             icon: <Icon className="w-3 h-3" />,
             label: (
               <span className="inline-flex items-center gap-1">
-                <span>{label}</span>
+                <span>{t(labelKey)}</span>
                 {activeAi.mode === id && <span className="w-1.5 h-1.5 rounded-full bg-mason-emerald shrink-0" />}
               </span>
             ),
@@ -157,18 +159,24 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
             {draft.mode === "auto" && (
               <>
                 <div className="flex items-center justify-between">
-                  <span className="text-[11.5px] font-medium text-mason-muted">本机服务探测</span>
+                  <span className="text-[11.5px] font-medium text-mason-muted">{t("ai.localProbe")}</span>
                   <Button variant="secondary" size="sm" isDisabled={busy.local} onPress={() => scanLocal(draft.localServerBaseUrl)} className="h-7 px-2.5 text-[11px]">
-                    <RefreshCw className={`w-3 h-3 ${busy.local ? "animate-spin" : ""}`} />刷新探测
+                    <RefreshCw className={`w-3 h-3 ${busy.local ? "animate-spin" : ""}`} />{t("ai.rescan")}
                   </Button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { title: "Ollama", on: localSnap.ollamaOnline, list: ollamaModels, port: ":11434", hot: "热加载" },
-                    { title: "LM Studio", on: localSnap.lmStudioOnline, list: lmModels, port: ":1234", hot: "已载入" },
-                  ].map(({ title, on, list, port, hot }) => {
+                    { title: "Ollama", on: localSnap.ollamaOnline, list: ollamaModels, port: ":11434" },
+                    { title: "LM Studio", on: localSnap.lmStudioOnline, list: lmModels, port: ":1234" },
+                  ].map(({ title, on, list, port }) => {
                     const ready = on && list.length > 0;
-                    const status = !on ? `未启动 (${port})` : !list.length ? "运行中 · 0 模型" : list.some((m) => m.isLoadedInMemory) ? `${list.length} 模型 · ${hot}` : `${list.length} 模型`;
+                    const status = !on
+                      ? t("ai.notRunning", { port })
+                      : !list.length
+                      ? t("ai.runningZeroModels")
+                      : list.some((m) => m.isLoadedInMemory)
+                      ? t("ai.modelsLoaded", { count: list.length })
+                      : t("ai.modelsCount", { count: list.length });
                     return (
                       <div key={title} className={`p-2.5 rounded-mason-md mason-carved ${ready ? "border border-mason-emerald-border" : ""}`}>
                         <div className="flex items-center justify-between gap-1">
@@ -184,10 +192,10 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                   <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-mason-md mason-carved">
                     <div className="flex items-center gap-2 min-w-0 text-[11.5px] text-mason-ink">
                       <Terminal className="w-3.5 h-3.5 text-mason-lavender shrink-0" />
-                      <span className="truncate">已发现本机 Agent：{agents.slice(0, 3).map((a) => LOCAL_AGENTS.find((m) => m.kind === a.kind)?.name ?? a.kind).join(" · ")}</span>
+                      <span className="truncate">{t("ai.foundLocalAgents", { list: agents.slice(0, 3).map((a) => getLocalAgentDisplayName(a.kind, lang)).join(" · ") })}</span>
                     </div>
                     <Button variant="secondary" size="sm" onPress={() => { const n: AiConfig = { ...draft, mode: "localAgent", localAgentKind: agents[0].kind }; setDraft(n); confirm(n); }} className="h-6 px-2.5 text-[10.5px] shrink-0">
-                      一键切换<ArrowRight className="w-3 h-3" />
+                      {t("ai.switchNow")}<ArrowRight className="w-3 h-3" />
                     </Button>
                   </div>
                 )}
@@ -202,20 +210,20 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                     <Pill label="LM Studio :1234" active={draft.localServerBaseUrl.includes(":1234")} onlineDot={localSnap.lmStudioOnline} onClick={() => { setDraft((p) => ({ ...p, localServerBaseUrl: DEFAULT_LMSTUDIO_URL })); scanLocal(DEFAULT_LMSTUDIO_URL); }} />
                   </div>
                   <Button variant="secondary" size="sm" isDisabled={busy.local} onPress={() => scanLocal(draft.localServerBaseUrl)} className="h-7 px-2.5 text-[11px]">
-                    <RefreshCw className={`w-3 h-3 ${busy.local ? "animate-spin" : ""}`} />刷新探测
+                    <RefreshCw className={`w-3 h-3 ${busy.local ? "animate-spin" : ""}`} />{t("ai.rescan")}
                   </Button>
                 </div>
                 {localSnap.models.length > 0 && renderModelRibbon(false)}
                 <div className="space-y-2">
-                  <Row label="服务地址">
+                  <Row label={t("ai.serverUrl")}>
                     <Input size="sm" value={draft.localServerBaseUrl} onChange={(e) => setDraft((p) => ({ ...p, localServerBaseUrl: e.target.value }))} placeholder={DEFAULT_OLLAMA_URL} className="flex-1 font-mason-mono text-[11.5px]" />
                     <Badge tone={localScope.kind === "local" ? "emerald" : localScope.kind === "lan" ? "lavender" : "amber"} className="shrink-0">{localScope.label}</Badge>
                   </Row>
-                  <Row label="模型名称">
-                    <Input size="sm" value={draft.localServerModel} onChange={(e) => setDraft((p) => ({ ...p, localServerModel: e.target.value }))} placeholder="留空自动选热模型" className="flex-1 font-mason-mono text-[11.5px]" />
+                  <Row label={t("ai.modelName")}>
+                    <Input size="sm" value={draft.localServerModel} onChange={(e) => setDraft((p) => ({ ...p, localServerModel: e.target.value }))} placeholder={t("ai.leaveBlankHot")} className="flex-1 font-mason-mono text-[11.5px]" />
                     {localSnap.models.length > 0 && (
                       <NativeSelect size="sm" value={draft.localServerModel} onChange={(e) => { const id = e.target.value; const f = localSnap.models.find((m) => m.modelId === id); setDraft((p) => ({ ...p, localServerModel: id, localServerBaseUrl: f?.baseUrl ?? p.localServerBaseUrl })); }} className="w-[132px] shrink-0">
-                        <option value="">自动热模型</option>
+                        <option value="">{t("ai.autoHotModel")}</option>
                         {localSnap.models.map((m) => <option key={`${m.baseUrl}-${m.modelId}`} value={m.modelId}>{m.isLoadedInMemory ? "⚡ " : ""}{m.modelId}</option>)}
                       </NativeSelect>
                     )}
@@ -227,9 +235,9 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
             {draft.mode === "localAgent" && (
               <>
                 <div className="flex items-center justify-between">
-                  <span className="text-[11.5px] font-medium text-mason-muted">本机 CLI（免填 API Key）</span>
+                  <span className="text-[11.5px] font-medium text-mason-muted">{t("ai.localCliHint")}</span>
                   <Button variant="secondary" size="sm" isDisabled={busy.agents} onPress={scanAgents} className="h-7 px-2.5 text-[11px]">
-                    <RefreshCw className={`w-3 h-3 ${busy.agents ? "animate-spin" : ""}`} />刷新探测
+                    <RefreshCw className={`w-3 h-3 ${busy.agents ? "animate-spin" : ""}`} />{t("ai.rescan")}
                   </Button>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -238,7 +246,11 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                     const isCustomReady = meta.kind === "custom" && draft.localAgentCustomCommand.trim().length > 0;
                     const installed = Boolean(disc) || isCustomReady;
                     const isLive = activeAi.mode === "localAgent" && activeAi.localAgentKind === meta.kind;
-                    const status = meta.kind === "custom" ? (isCustomReady ? "已配置" : "任意 CLI") : disc ? (disc.version ? `${disc.version} · 就绪` : "就绪") : "未安装";
+                    const status = meta.kind === "custom"
+                      ? (isCustomReady ? t("ai.agent.configured") : t("ai.agent.anyCli"))
+                      : disc
+                      ? (disc.version ? `${disc.version} · ${t("ai.agent.ready")}` : t("ai.agent.ready"))
+                      : t("ai.agent.notInstalled");
                     return (
                       <button
                         key={meta.kind}
@@ -247,7 +259,7 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                         className={`p-2.5 rounded-mason-md text-left cursor-pointer transition-all ${draft.localAgentKind === meta.kind ? "mason-extruded mason-selected-surface" : "mason-carved opacity-85 hover:opacity-100"}`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11.5px] font-semibold text-mason-ink truncate">{meta.name}</span>
+                          <span className="text-[11.5px] font-semibold text-mason-ink truncate">{getLocalAgentDisplayName(meta.kind, lang)}</span>
                           {isLive ? <CheckCircle2 className="w-3.5 h-3.5 text-mason-emerald shrink-0" /> : <StatusBeacon status={installed ? "online" : "offline"} pulse={false} className="shrink-0" />}
                         </div>
                         <div className={`text-[10px] mt-1 font-mason-mono truncate ${installed ? "text-mason-emerald" : "text-mason-muted"}`}>{status}</div>
@@ -257,22 +269,22 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                 </div>
                 {draft.localAgentKind === "custom" ? (
                   <div className="space-y-2">
-                    <Row label="命令模板"><Input size="sm" value={draft.localAgentCustomCommand} onChange={(e) => setDraft((p) => ({ ...p, localAgentCustomCommand: e.target.value }))} placeholder="cursor-agent -p {prompt}" className="flex-1 font-mason-mono text-[11.5px]" /></Row>
-                    <Row label="模型名称"><Input size="sm" value={draft.localAgentModel} onChange={(e) => setDraft((p) => ({ ...p, localAgentModel: e.target.value }))} placeholder="{model}" className="flex-1 font-mason-mono text-[11.5px]" /></Row>
+                    <Row label={t("ai.cmdTemplate")}><Input size="sm" value={draft.localAgentCustomCommand} onChange={(e) => setDraft((p) => ({ ...p, localAgentCustomCommand: e.target.value }))} placeholder="cursor-agent -p {prompt}" className="flex-1 font-mason-mono text-[11.5px]" /></Row>
+                    <Row label={t("ai.modelName")}><Input size="sm" value={draft.localAgentModel} onChange={(e) => setDraft((p) => ({ ...p, localAgentModel: e.target.value }))} placeholder="{model}" className="flex-1 font-mason-mono text-[11.5px]" /></Row>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {selDisc && (
                       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-mason-sm mason-carved text-[10.5px]">
                         <span className="inline-flex items-center gap-1.5 font-mason-mono text-mason-muted truncate"><CheckCircle2 className="w-3 h-3 text-mason-emerald shrink-0" /><span className="truncate">{selDisc.executablePath}</span></span>
-                        <button type="button" onClick={() => setShowBinOverride((v) => !v)} className="text-mason-muted hover:text-mason-ink shrink-0 cursor-pointer">{showBinOverride ? "收起" : "路径"}</button>
+                        <button type="button" onClick={() => setShowBinOverride((v) => !v)} className="text-mason-muted hover:text-mason-ink shrink-0 cursor-pointer">{showBinOverride ? t("ai.hidePath") : t("ai.pathBtn")}</button>
                       </div>
                     )}
-                    <Row label="模型覆盖">
-                      <Input size="sm" value={draft.localAgentModel} onChange={(e) => setDraft((p) => ({ ...p, localAgentModel: e.target.value }))} placeholder={selMeta.modelPlaceholder} className="flex-1 font-mason-mono text-[11.5px]" />
+                    <Row label={t("ai.modelOverride")}>
+                      <Input size="sm" value={draft.localAgentModel} onChange={(e) => setDraft((p) => ({ ...p, localAgentModel: e.target.value }))} placeholder={t(selMeta.modelPlaceholderKey)} className="flex-1 font-mason-mono text-[11.5px]" />
                       {(selMeta.suggestedModels.length > 0 || (draft.localAgentKind === "antigravity" && agyModels.length > 0)) && (
                         <NativeSelect size="sm" value={draft.localAgentModel} onChange={(e) => setDraft((p) => ({ ...p, localAgentModel: e.target.value }))} className="w-[126px] shrink-0">
-                          <option value="">默认</option>
+                          <option value="">{t("common.default")}</option>
                           {selMeta.suggestedModels.map((m) => <option key={m} value={m}>{m}</option>)}
                           {draft.localAgentKind === "antigravity" && agyModels.map((m) => <option key={m.modelId} value={m.modelId}>{m.displayName}</option>)}
                         </NativeSelect>
@@ -282,13 +294,13 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                           setBusy((b) => ({ ...b, agy: true })); setErr((e) => ({ ...e, agy: undefined }));
                           try { setAgyModels(await fetchAntigravityModels(draft.localAgentCustomBinaryPath)); } catch (e) { setErr((x) => ({ ...x, agy: e instanceof Error ? e.message : String(e) })); } finally { setBusy((b) => ({ ...b, agy: false })); }
                         }} className="shrink-0">
-                          {!busy.agy && <ArrowDownCircle className="w-3 h-3" />}拉取
+                          {!busy.agy && <ArrowDownCircle className="w-3 h-3" />}{t("ai.fetch")}
                         </Button>
                       )}
                     </Row>
-                    {err.agy && draft.localAgentKind === "antigravity" && <p className="text-[10.5px] text-mason-amber pl-16">{err.agy}</p>}
+                    {err.agy && draft.localAgentKind === "antigravity" && <p className="text-[10.5px] text-mason-amber pl-18">{err.agy}</p>}
                     {(!selDisc || showBinOverride || draft.localAgentCustomBinaryPath.trim()) && (
-                      <Row label="程序路径"><Input size="sm" value={draft.localAgentCustomBinaryPath} onChange={(e) => setDraft((p) => ({ ...p, localAgentCustomBinaryPath: e.target.value }))} placeholder={`/opt/homebrew/bin/${selMeta.binary}`} className="flex-1 font-mason-mono text-[11.5px]" /></Row>
+                      <Row label={t("ai.binaryPath")}><Input size="sm" value={draft.localAgentCustomBinaryPath} onChange={(e) => setDraft((p) => ({ ...p, localAgentCustomBinaryPath: e.target.value }))} placeholder={`/opt/homebrew/bin/${selMeta.binary}`} className="flex-1 font-mason-mono text-[11.5px]" /></Row>
                     )}
                   </div>
                 )}
@@ -298,12 +310,12 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
             {draft.mode === "customAPI" && (
               <>
                 <div className="flex items-start gap-2">
-                  <span className="w-14 text-[11.5px] text-mason-muted shrink-0 leading-[26px]">服务商</span>
+                  <span className="w-16 text-[11.5px] text-mason-muted shrink-0 leading-[26px]">{t("ai.provider")}</span>
                   <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
                     {CUSTOM_API_PRESETS.map((p) => (
                       <Pill key={p.id} label={p.label} active={activePreset?.id === p.id} onClick={() => { setDraft((d) => ({ ...d, customApiBaseUrl: p.baseUrl, customApiModel: p.defaultModel })); setErr((e) => ({ ...e, remote: undefined })); }} />
                     ))}
-                    <Pill label="自定义" active={activePreset === null} onClick={() => activePreset && setDraft((d) => ({ ...d, customApiBaseUrl: "", customApiModel: "" }))} />
+                    <Pill label={t("common.custom")} active={activePreset === null} onClick={() => activePreset && setDraft((d) => ({ ...d, customApiBaseUrl: "", customApiModel: "" }))} />
                   </div>
                 </div>
                 <Row label="Base URL">
@@ -311,18 +323,18 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                   <Badge tone={wireProto.isAnthropic ? "lavender" : "neutral"} className="shrink-0">{wireProto.label}</Badge>
                 </Row>
                 <div className="space-y-1">
-                  <Row label="模型名称">
+                  <Row label={t("ai.modelName")}>
                     <Input size="sm" value={draft.customApiModel} onChange={(e) => setDraft((p) => ({ ...p, customApiModel: e.target.value }))} placeholder={activePreset?.defaultModel ?? "gpt-4.1-mini"} className="flex-1 font-mason-mono text-[11.5px]" />
                     <NativeSelect size="sm" value={draft.customApiModel} onChange={(e) => setDraft((p) => ({ ...p, customApiModel: e.target.value }))} className="w-[116px] shrink-0">
-                      <option value={draft.customApiModel}>选择</option>
-                      <optgroup label="推荐模型">{(activePreset?.suggestedModels ?? CUSTOM_API_PRESETS[0].suggestedModels).map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>
+                      <option value={draft.customApiModel}>{t("ai.selectOption")}</option>
+                      <optgroup label={t("ai.recommendedModels")}>{(activePreset?.suggestedModels ?? CUSTOM_API_PRESETS[0].suggestedModels).map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>
                       {remoteModels.list.length > 0 && remoteModels.url === draft.customApiBaseUrl.trim().toLowerCase() && (
-                        <optgroup label={`接口拉取 (${remoteModels.list.length})`}>{remoteModels.list.slice(0, 60).map((m) => <option key={`r-${m}`} value={m}>{m}</option>)}</optgroup>
+                        <optgroup label={t("ai.fetchedModels", { count: remoteModels.list.length })}>{remoteModels.list.slice(0, 60).map((m) => <option key={`r-${m}`} value={m}>{m}</option>)}</optgroup>
                       )}
                     </NativeSelect>
                     <Button variant="secondary" size="sm" isPending={busy.remote} isDisabled={!hasStoredKey && !hasPendingKey} onPress={async () => {
                       const key = effectiveDraft.customApiKey.trim();
-                      if (!key) return setErr((e) => ({ ...e, remote: "请先填写 API Key" }));
+                      if (!key) return setErr((e) => ({ ...e, remote: t("bridge.enterApiKey") }));
                       setBusy((b) => ({ ...b, remote: true })); setErr((e) => ({ ...e, remote: undefined }));
                       try {
                         const list = await fetchRemoteModels(draft.customApiBaseUrl, key);
@@ -331,10 +343,10 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                       } catch (e) { setErr((x) => ({ ...x, remote: e instanceof Error ? e.message : String(e) })); }
                       finally { setBusy((b) => ({ ...b, remote: false })); }
                     }} className="shrink-0">
-                      {!busy.remote && <ArrowDownCircle className="w-3 h-3" />}拉取
+                      {!busy.remote && <ArrowDownCircle className="w-3 h-3" />}{t("ai.fetch")}
                     </Button>
                   </Row>
-                  {err.remote && <p className="text-[10.5px] text-mason-amber pl-16">{err.remote}</p>}
+                  {err.remote && <p className="text-[10.5px] text-mason-amber pl-18">{err.remote}</p>}
                 </div>
                 <Row label="API Key">
                   <div className="relative flex-1">
@@ -343,15 +355,15 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
                       type={showKey ? "text" : "password"}
                       value={keyDraft}
                       onChange={(e) => setKeyDraft(e.target.value)}
-                      placeholder={hasStoredKey ? "已保存 · 粘贴替换" : activePreset?.keyPlaceholder ?? "sk-..."}
+                      placeholder={hasStoredKey ? t("ai.keySavedPlaceholder") : activePreset?.keyPlaceholder ?? "sk-..."}
                       className="w-full font-mason-mono text-[11.5px]"
-                      trailingIcon={keyDraft ? <button type="button" onClick={() => setShowKey((s) => !s)} className="text-mason-muted hover:text-mason-ink cursor-pointer" aria-label="显示或隐藏 Key">{showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}</button> : undefined}
+                      trailingIcon={keyDraft ? <button type="button" onClick={() => setShowKey((s) => !s)} className="text-mason-muted hover:text-mason-ink cursor-pointer" aria-label={t("ai.toggleKeyAria")}>{showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}</button> : undefined}
                     />
                   </div>
                   {hasStoredKey && !hasPendingKey && (
                     <>
-                      <Badge tone="emerald" icon={<ShieldCheck className="w-3 h-3" />}>已保存</Badge>
-                      <IconButton label="清除 Key" variant="secondary" size="sm" onPress={() => setDraft((p) => ({ ...p, customApiKey: "" }))}><Trash2 className="w-3 h-3" /></IconButton>
+                      <Badge tone="emerald" icon={<ShieldCheck className="w-3 h-3" />}>{t("ai.savedBadge")}</Badge>
+                      <IconButton label={t("ai.clearKey")} variant="secondary" size="sm" onPress={() => setDraft((p) => ({ ...p, customApiKey: "" }))}><Trash2 className="w-3 h-3" /></IconButton>
                     </>
                   )}
                 </Row>
@@ -369,7 +381,13 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
               pulse={false}
               label={
                 <span className={confirmed && !hasPendingChanges ? "text-mason-emerald font-medium" : "text-mason-muted truncate"}>
-                  {!isViewingActive ? `未生效 · 当前：${MODES.find((m) => m.id === activeAi.mode)?.label}` : hasPendingChanges ? "配置已修改" : confirmed ? "已生效" : `使用中 · ${MODES.find((m) => m.id === activeAi.mode)?.label}`}
+                  {!isViewingActive
+                    ? t("ai.statusInactive", { mode: t(MODES.find((m) => m.id === activeAi.mode)?.labelKey ?? "ai.mode.auto") })
+                    : hasPendingChanges
+                    ? t("ai.statusModified")
+                    : confirmed
+                    ? t("ai.statusApplied")
+                    : t("ai.statusActive", { mode: t(MODES.find((m) => m.id === activeAi.mode)?.labelKey ?? "ai.mode.auto") })}
                 </span>
               }
             />
@@ -381,22 +399,22 @@ export function AiEngineCard({ activeAi, onApplyAi }: { activeAi: AiConfig; onAp
               catch (e) { setErr((x) => ({ ...x, diag: e instanceof Error ? e.message : String(e) })); }
               finally { setBusy((b) => ({ ...b, diag: false })); }
             }}>
-              {!busy.diag && <Zap className="w-3 h-3" />}测试连接
+              {!busy.diag && <Zap className="w-3 h-3" />}{t("ai.testConnection")}
             </Button>
             {hasPendingChanges ? (
-              <Button variant="primary" size="sm" onPress={() => confirm()}><Check className="w-3 h-3" />{isViewingActive ? "确认应用" : "确认使用"}</Button>
+              <Button variant="primary" size="sm" onPress={() => confirm()}><Check className="w-3 h-3" />{isViewingActive ? t("ai.confirmApply") : t("ai.confirmUse")}</Button>
             ) : (
-              <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />} className="h-mason-sm px-2.5">已启用</Badge>
+              <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />} className="h-mason-sm px-2.5">{t("ai.enabledBadge")}</Badge>
             )}
           </div>
         </div>
-        {busy.diag && <div className="flex items-center gap-2 px-3 py-2 rounded-mason-sm mason-carved text-[11.5px] text-mason-ink"><Spinner size="sm" /><span className="truncate">{diag.preview || "连接中…"}</span></div>}
+        {busy.diag && <div className="flex items-center gap-2 px-3 py-2 rounded-mason-sm mason-carved text-[11.5px] text-mason-ink"><Spinner size="sm" /><span className="truncate">{diag.preview || t("ai.connecting")}</span></div>}
         {!busy.diag && diag.res && (
           <div className="px-3 py-2 rounded-mason-sm mason-carved border border-mason-emerald-border space-y-1">
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <span className="inline-flex items-center gap-1.5 font-semibold text-mason-ink truncate"><CheckCircle2 className="w-3.5 h-3.5 text-mason-emerald shrink-0" />{diag.res.providerLabel} · {diag.res.modelName}</span>
               <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
-                <Badge tone="emerald" mono>首字 {diag.res.firstTokenSeconds.toFixed(2)}s</Badge>
+                <Badge tone="emerald" mono>{t("ai.firstToken", { sec: diag.res.firstTokenSeconds.toFixed(2) })}</Badge>
                 <Badge tone="neutral" mono>~{Math.round(diag.res.tokensPerSecond)} tok/s</Badge>
               </div>
             </div>

@@ -277,8 +277,8 @@ pub fn read_zip_bytes(archive: &mut ZipArchive<File>, entry: &str) -> Option<Vec
 }
 
 pub fn write_zip_entry(zip: &mut ZipWriter<File>, name: &str, data: &[u8], opts: SimpleFileOptions) -> Result<(), String> {
-    zip.start_file(name, opts).map_err(|e| format!("写入 {name} 失败: {e}"))?;
-    zip.write_all(data).map_err(|e| format!("写入 {name} 数据失败: {e}"))
+    zip.start_file(name, opts).map_err(|e| format!("Failed to create zip entry {name}: {e}"))?;
+    zip.write_all(data).map_err(|e| format!("Failed to write zip entry {name}: {e}"))
 }
 
 #[derive(Debug, Clone)]
@@ -435,37 +435,37 @@ fn path_ext_and_title(path: &Path, default_ext: &str, default_title: &str) -> (S
 }
 
 pub fn read_document_file(path: &Path) -> Result<LiteDoc, String> {
-    let (ext, title) = path_ext_and_title(path, "", "未命名文档");
+    let (ext, title) = path_ext_and_title(path, "", "Untitled Document");
     match ext.as_str() {
         "docx" => docx::read_docx(path, &title),
-        "md" | "markdown" => Ok(docx::markdown_to_doc(&std::fs::read_to_string(path).map_err(|e| format!("读取文件失败: {e}"))?, &title)),
+        "md" | "markdown" => Ok(docx::markdown_to_doc(&std::fs::read_to_string(path).map_err(|e| format!("Failed to read file: {e}"))?, &title)),
         "txt" => {
-            let content = std::fs::read_to_string(path).map_err(|e| format!("读取文件失败: {e}"))?;
+            let content = std::fs::read_to_string(path).map_err(|e| format!("Failed to read file: {e}"))?;
             let blocks = content.lines().enumerate().map(|(i, line)| DocBlock::Paragraph {
                 id: format!("p-{i}"), align: None, runs: vec![TextRun::plain(line)],
             }).collect();
             Ok(LiteDoc { title, blocks })
         }
-        _ => Err(format!("不支持的文档格式: .{ext}")),
+        _ => Err(format!("Unsupported document format: .{ext}")),
     }
 }
 
 pub fn write_document_file(path: &Path, doc: &LiteDoc) -> Result<(), String> {
     let (ext, _) = path_ext_and_title(path, "docx", "");
     match ext.as_str() {
-        "md" | "markdown" => std::fs::write(path, docx::doc_to_markdown(doc)).map_err(|e| format!("写入 Markdown 失败: {e}")),
-        "txt" => std::fs::write(path, docx::doc_to_plain_text(doc)).map_err(|e| format!("写入文本文件失败: {e}")),
+        "md" | "markdown" => std::fs::write(path, docx::doc_to_markdown(doc)).map_err(|e| format!("Failed to write Markdown: {e}")),
+        "txt" => std::fs::write(path, docx::doc_to_plain_text(doc)).map_err(|e| format!("Failed to write text file: {e}")),
         _ => docx::write_docx(path, doc),
     }
 }
 
 pub fn read_workbook_file(path: &Path) -> Result<LiteWorkbook, String> {
-    let (ext, title) = path_ext_and_title(path, "", "未命名表格");
+    let (ext, title) = path_ext_and_title(path, "", "Untitled Spreadsheet");
     match ext.as_str() {
         "xlsx" => xlsx::read_xlsx(path, &title),
-        "csv" => Ok(xlsx::delimited_to_workbook(&std::fs::read_to_string(path).map_err(|e| format!("读取 CSV 失败: {e}"))?, ',', &title)),
-        "tsv" => Ok(xlsx::delimited_to_workbook(&std::fs::read_to_string(path).map_err(|e| format!("读取 TSV 失败: {e}"))?, '\t', &title)),
-        _ => Err(format!("不支持的表格格式: .{ext}")),
+        "csv" => Ok(xlsx::delimited_to_workbook(&std::fs::read_to_string(path).map_err(|e| format!("Failed to read CSV: {e}"))?, ',', &title)),
+        "tsv" => Ok(xlsx::delimited_to_workbook(&std::fs::read_to_string(path).map_err(|e| format!("Failed to read TSV: {e}"))?, '\t', &title)),
+        _ => Err(format!("Unsupported spreadsheet format: .{ext}")),
     }
 }
 
@@ -477,18 +477,18 @@ pub fn write_workbook_file(path: &Path, wb: &LiteWorkbook) -> Result<(), String>
             let mut bytes = Vec::with_capacity(3 + csv.len());
             bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
             bytes.extend_from_slice(csv.as_bytes());
-            std::fs::write(path, bytes).map_err(|e| format!("写入 CSV 失败: {e}"))
+            std::fs::write(path, bytes).map_err(|e| format!("Failed to write CSV: {e}"))
         }
-        "tsv" => std::fs::write(path, xlsx::workbook_to_delimited(wb, '\t')).map_err(|e| format!("写入 TSV 失败: {e}")),
+        "tsv" => std::fs::write(path, xlsx::workbook_to_delimited(wb, '\t')).map_err(|e| format!("Failed to write TSV: {e}")),
         _ => xlsx::write_xlsx(path, wb),
     }
 }
 
 pub fn read_deck_file(path: &Path) -> Result<LiteDeck, String> {
-    let (ext, title) = path_ext_and_title(path, "", "未命名演示");
+    let (ext, title) = path_ext_and_title(path, "", "Untitled Presentation");
     match ext.as_str() {
         "pptx" => pptx::read_pptx(path, &title),
-        _ => Err(format!("不支持的演示文稿格式: .{ext}")),
+        _ => Err(format!("Unsupported presentation format: .{ext}")),
     }
 }
 

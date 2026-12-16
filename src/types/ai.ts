@@ -1,3 +1,6 @@
+import type { AppLanguage } from "./app";
+import { getActiveLang, tr, type MessageKey } from "@/i18n";
+
 export type AiProviderMode = "auto" | "localServer" | "localAgent" | "customAPI";
 export type LocalCLIAgentKind = "claudeCode" | "codex" | "antigravity" | "openCode" | "geminiCLI" | "custom";
 
@@ -27,7 +30,7 @@ export interface DiscoveredLocalAgent { kind: LocalCLIAgentKind; executablePath:
 export interface LocalAgentModelOption { modelId: string; displayName: string; }
 export interface AiDiagnosticResult { providerLabel: string; modelName: string; firstTokenSeconds: number; totalSeconds: number; tokensPerSecond: number; samplePreview: string; }
 export interface CustomApiPreset { id: string; label: string; baseUrl: string; defaultModel: string; suggestedModels: string[]; keyPlaceholder: string; }
-export interface LocalAgentMeta { kind: LocalCLIAgentKind; name: string; binary: string; modelPlaceholder: string; suggestedModels: string[]; }
+export interface LocalAgentMeta { kind: LocalCLIAgentKind; name: string; nameKey?: MessageKey; binary: string; modelPlaceholderKey: MessageKey; suggestedModels: string[]; }
 export interface AiChatMessage { id: string; role: "user" | "assistant"; content: string; createdAt: number; }
 export interface AiStreamPayload { requestId: string; delta?: string; done?: boolean; error?: string; }
 
@@ -40,13 +43,19 @@ export const CUSTOM_API_PRESETS: CustomApiPreset[] = [
 ];
 
 export const LOCAL_AGENTS: LocalAgentMeta[] = [
-  { kind: "claudeCode", name: "Claude Code", binary: "claude", modelPlaceholder: "默认（可选 haiku / sonnet / opus）", suggestedModels: ["haiku", "sonnet", "opus"] },
-  { kind: "codex", name: "Codex", binary: "codex", modelPlaceholder: "默认", suggestedModels: [] },
-  { kind: "antigravity", name: "Antigravity", binary: "agy", modelPlaceholder: "默认（可点右侧拉取）", suggestedModels: [] },
-  { kind: "openCode", name: "OpenCode", binary: "opencode", modelPlaceholder: "默认（如 anthropic/claude-sonnet-4-5）", suggestedModels: [] },
-  { kind: "geminiCLI", name: "Gemini CLI", binary: "gemini", modelPlaceholder: "默认（如 gemini-2.5-flash）", suggestedModels: ["gemini-2.5-flash", "gemini-2.5-pro"] },
-  { kind: "custom", name: "自定义 CLI", binary: "agent", modelPlaceholder: "可选 {model}", suggestedModels: [] },
+  { kind: "claudeCode", name: "Claude Code", binary: "claude", modelPlaceholderKey: "ai.agent.ph.claude", suggestedModels: ["haiku", "sonnet", "opus"] },
+  { kind: "codex", name: "Codex", binary: "codex", modelPlaceholderKey: "ai.agent.ph.codex", suggestedModels: [] },
+  { kind: "antigravity", name: "Antigravity", binary: "agy", modelPlaceholderKey: "ai.agent.ph.agy", suggestedModels: [] },
+  { kind: "openCode", name: "OpenCode", binary: "opencode", modelPlaceholderKey: "ai.agent.ph.opencode", suggestedModels: [] },
+  { kind: "geminiCLI", name: "Gemini CLI", binary: "gemini", modelPlaceholderKey: "ai.agent.ph.gemini", suggestedModels: ["gemini-2.5-flash", "gemini-2.5-pro"] },
+  { kind: "custom", name: "Custom CLI", nameKey: "ai.agent.custom", binary: "agent", modelPlaceholderKey: "ai.agent.ph.custom", suggestedModels: [] },
 ];
+
+export function getLocalAgentDisplayName(kind: LocalCLIAgentKind, lang: AppLanguage = getActiveLang()): string {
+  const meta = LOCAL_AGENTS.find((a) => a.kind === kind);
+  if (!meta) return kind;
+  return meta.nameKey ? tr(lang, meta.nameKey) : meta.name;
+}
 
 export const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
 export const DEFAULT_LMSTUDIO_URL = "http://127.0.0.1:1234";
@@ -64,29 +73,31 @@ export function matchCustomPreset(baseUrl: string): CustomApiPreset | null {
   } catch { return null; }
 }
 
-export function detectWireProtocolLabel(baseUrl: string): { label: string; isAnthropic: boolean } {
+export function detectWireProtocolLabel(baseUrl: string, lang: AppLanguage = getActiveLang()): { label: string; isAnthropic: boolean } {
   const l = baseUrl.trim().toLowerCase();
   const isAnthropic = l.includes("anthropic.com") || l.replace(/\/+$/, "").endsWith("/messages");
-  return { label: isAnthropic ? "Anthropic 原生" : "OpenAI 兼容", isAnthropic };
+  return { label: tr(lang, isAnthropic ? "ai.proto.anthropic" : "ai.proto.openai"), isAnthropic };
 }
 
-export function detectLocalScope(baseUrl: string): { label: string; kind: "local" | "lan" | "invalid" } {
+export function detectLocalScope(baseUrl: string, lang: AppLanguage = getActiveLang()): { label: string; kind: "local" | "lan" | "invalid" } {
   const t = baseUrl.trim();
-  if (!t) return { label: "本机", kind: "local" };
+  if (!t) return { label: tr(lang, "ai.scope.local"), kind: "local" };
   try {
     const h = new URL(t).hostname.toLowerCase();
-    return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]" ? { label: "本机", kind: "local" } : { label: "局域网", kind: "lan" };
-  } catch { return { label: "无效", kind: "invalid" }; }
+    return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]"
+      ? { label: tr(lang, "ai.scope.local"), kind: "local" }
+      : { label: tr(lang, "ai.scope.lan"), kind: "lan" };
+  } catch { return { label: tr(lang, "ai.scope.invalid"), kind: "invalid" }; }
 }
 
-export function formatActiveAiSummary(ai: AiConfig): { label: string; ready: boolean } {
-  if (ai.mode === "auto") return { label: ai.localServerModel || "自动本地", ready: true };
+export function formatActiveAiSummary(ai: AiConfig, lang: AppLanguage = getActiveLang()): { label: string; ready: boolean } {
+  if (ai.mode === "auto") return { label: ai.localServerModel || tr(lang, "ai.mode.auto"), ready: true };
   if (ai.mode === "localServer") return { label: ai.localServerModel || (ai.localServerBaseUrl.includes(":1234") ? "LM Studio" : "Ollama"), ready: true };
   if (ai.mode === "localAgent") {
-    const name = LOCAL_AGENTS.find((a) => a.kind === ai.localAgentKind)?.name ?? "本地 Agent";
+    const name = getLocalAgentDisplayName(ai.localAgentKind, lang);
     return { label: ai.localAgentModel ? `${name} · ${ai.localAgentModel}` : name, ready: ai.localAgentKind !== "custom" || Boolean(ai.localAgentCustomCommand.trim()) };
   }
-  return { label: ai.customApiModel || "自定义 API", ready: Boolean(ai.customApiKey.trim() && ai.customApiBaseUrl.trim()) };
+  return { label: ai.customApiModel || tr(lang, "ai.mode.customAPI"), ready: Boolean(ai.customApiKey.trim() && ai.customApiBaseUrl.trim()) };
 }
 
 export const formatBytes = (bytes?: number) =>

@@ -56,7 +56,7 @@ pub fn agent_display_name(kind: &str) -> &'static str {
         "antigravity" => "Antigravity",
         "openCode" => "OpenCode",
         "geminiCLI" => "Gemini CLI",
-        "custom" => "自定义 CLI",
+        "custom" => "Custom CLI",
         _ => "Local Agent",
     }
 }
@@ -213,8 +213,8 @@ pub async fn fetch_antigravity_models(custom_binary_path: Option<&str>) -> Resul
     let sp = resolved_search_path().await;
     let exec = custom_binary_path.filter(|s| !s.trim().is_empty()).and_then(|s| resolve_executable(s, &sp))
         .or_else(|| resolve_executable("agy", &sp)).or_else(|| resolve_executable("antigravity", &sp))
-        .ok_or_else(|| "未检测到 agy 可执行文件".to_string())?;
-    let raw = capture_short_output(&exec, &["models"], &sp, 8).await.ok_or_else(|| "拉取 agy 模型超时，请确认已登录 agy".to_string())?;
+        .ok_or_else(|| "agy executable not found".to_string())?;
+    let raw = capture_short_output(&exec, &["models"], &sp, 8).await.ok_or_else(|| "Timed out fetching agy models; ensure you are signed in to agy".to_string())?;
     let (mut out, mut seen) = (Vec::new(), HashSet::new());
     for line in strip_ansi_escapes(&raw).replace('\r', "\n").lines().map(str::trim).filter(|l| !l.is_empty()) {
         let lower = line.to_ascii_lowercase();
@@ -227,7 +227,7 @@ pub async fn fetch_antigravity_models(custom_binary_path: Option<&str>) -> Resul
             out.push(LocalAgentModelOption { model_id: id.into(), display_name: if label.is_empty() { id } else { label }.into() });
         }
     }
-    if out.is_empty() { Err("未能从 agy 获取模型列表，可留空使用默认模型".into()) } else { Ok(out) }
+    if out.is_empty() { Err("Failed to fetch agy model list; leave empty to use the default model".into()) } else { Ok(out) }
 }
 
 fn tokenize_command_template(command: &str) -> Vec<String> {
@@ -255,8 +255,8 @@ pub fn build_command(
 
     if kind == "custom" {
         let tokens = tokenize_command_template(custom_command);
-        let raw_bin = tokens.first().filter(|s| !s.is_empty()).ok_or("请先填写自定义 CLI 命令模板（如 cursor-agent -p {prompt}）")?;
-        let executable = resolve_executable(raw_bin, search_path).ok_or_else(|| format!("未找到可执行命令：{raw_bin}"))?;
+        let raw_bin = tokens.first().filter(|s| !s.is_empty()).ok_or("Please provide a custom CLI command template (e.g. cursor-agent -p {prompt})")?;
+        let executable = resolve_executable(raw_bin, search_path).ok_or_else(|| format!("Executable not found: {raw_bin}"))?;
         let (mut uses_prompt, mut args) = (false, Vec::new());
         for tok in tokens.iter().skip(1) {
             if tok.contains("{prompt}") || tok.contains("{user}") { uses_prompt = true; }
@@ -273,7 +273,7 @@ pub fn build_command(
         resolve_executable(custom_binary_path, search_path)
     } else {
         built_in_agent_binaries(kind).iter().find_map(|b| resolve_executable(b, search_path))
-    }.ok_or_else(|| format!("未在本机找到 {}，请先安装或手动指定路径", agent_display_name(kind)))?;
+    }.ok_or_else(|| format!("{} not found on this machine; install it or set a custom path", agent_display_name(kind)))?;
 
     let opt_model = |args: &mut Vec<String>| if !trimmed_model.is_empty() { args.push("--model".into()); args.push(trimmed_model.into()); };
     let (args, stdin_text, output_mode) = match kind {
@@ -306,7 +306,7 @@ pub fn build_command(
             opt_model(&mut a);
             (a, Some(combined), AgentOutputMode::GeminiStreamJson)
         }
-        _ => return Err(format!("不支持的本机 Agent 类型：{kind}")),
+        _ => return Err(format!("Unsupported local agent kind: {kind}")),
     };
     Ok(AgentCommandSpec { executable, args, stdin_text, extra_env: env, output_mode })
 }
@@ -442,11 +442,11 @@ pub async fn run_local_agent_stream<F: FnMut(&str)>(
         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).kill_on_drop(true);
     for (k, v) in &spec.extra_env { cmd.env(k, v); }
 
-    let mut child = cmd.spawn().map_err(|e| format!("无法启动 {}: {e}", agent_display_name(kind)))?;
+    let mut child = cmd.spawn().map_err(|e| format!("Failed to start {}: {e}", agent_display_name(kind)))?;
     if let Some(mut stdin) = child.stdin.take() {
         if let Some(ref input) = spec.stdin_text { let _ = stdin.write_all(input.as_bytes()).await; }
     }
-    let stdout = child.stdout.take().ok_or("无法读取 Agent 标准输出")?;
+    let stdout = child.stdout.take().ok_or("Failed to read agent stdout")?;
     let stderr = child.stderr.take();
     let stderr_handle = tokio::spawn(async move {
         let mut buf = String::new();
@@ -466,10 +466,10 @@ pub async fn run_local_agent_stream<F: FnMut(&str)>(
         }
     }).await.is_err() {
         let _ = child.kill().await;
-        return Err(format!("本机 {} 响应超时", agent_display_name(kind)));
+        return Err(format!("Local {} timed out", agent_display_name(kind)));
     }
 
-    let status = child.wait().await.map_err(|e| format!("等待 Agent 退出失败: {e}"))?;
+    let status = child.wait().await.map_err(|e| format!("Failed while waiting for agent exit: {e}"))?;
     let stderr_text = stderr_handle.await.unwrap_or_default();
     if let Some(tail) = parser.take_delta() { on_delta(&tail); }
 
@@ -480,10 +480,10 @@ pub async fn run_local_agent_stream<F: FnMut(&str)>(
             .find(|l| !l.is_empty() && !l.starts_with("warning:")).unwrap_or("").chars().take(180).collect();
         let lower = clean_err.to_ascii_lowercase();
         if ["login", "auth", "401", "sign in"].iter().any(|k| lower.contains(k)) {
-            return Err(format!("本机 {} 未登录或授权过期，请先在终端运行登录（{clean_err}）", agent_display_name(kind)));
+            return Err(format!("Local {} is not signed in or its session expired; sign in via terminal first ({clean_err})", agent_display_name(kind)));
         }
-        return Err(if clean_err.is_empty() { format!("本机 {} 执行失败（退出码 {:?}）", agent_display_name(kind), status.code()) } else { format!("{}: {clean_err}", agent_display_name(kind)) });
+        return Err(if clean_err.is_empty() { format!("Local {} failed (exit code {:?})", agent_display_name(kind), status.code()) } else { format!("{}: {clean_err}", agent_display_name(kind)) });
     }
-    if final_text.is_empty() { return Err(format!("本机 {} 未返回内容", agent_display_name(kind))); }
+    if final_text.is_empty() { return Err(format!("Local {} returned no output", agent_display_name(kind))); }
     Ok((final_text, parser.reported_model))
 }

@@ -24,8 +24,9 @@ import {
   computeDocStats, domToLiteDoc, extractOutline, liteDocToHtml, markdownFragmentToHtml,
   type DocStats, type OutlineItem,
 } from "./codec";
+import { getActiveLang, tr, useI18n, type MessageKey } from "@/i18n";
 
-const createBlankDoc = (): LiteDoc => ({ title: "未命名文档", blocks: [{ id: "b-1", type: "paragraph", runs: [{ text: "" }] }] });
+const createBlankDoc = (): LiteDoc => ({ title: tr(getActiveLang(), "common.untitledDoc"), blocks: [{ id: "b-1", type: "paragraph", runs: [{ text: "" }] }] });
 
 interface WordEditorWindowProps {
   initialPath?: string | null;
@@ -33,22 +34,22 @@ interface WordEditorWindowProps {
   onOpenSettings: () => void;
 }
 
-const TEXT_COLORS = [
-  { label: "默认", value: "" },
-  { label: "深炭", value: "#14171A" },
-  { label: "文档蓝", value: "#1D5CE5" },
-  { label: "翠绿", value: "#0F8A5F" },
-  { label: "琥珀", value: "#D97706" },
-  { label: "朱红", value: "#DC2626" },
-  { label: "靛紫", value: "#6D28D9" },
+const TEXT_COLOR_SPECS: ReadonlyArray<{ labelKey: MessageKey; value: string }> = [
+  { labelKey: "color.default", value: "" },
+  { labelKey: "color.charcoal", value: "#14171A" },
+  { labelKey: "color.blue", value: "#1D5CE5" },
+  { labelKey: "color.emerald", value: "#0F8A5F" },
+  { labelKey: "color.amber", value: "#D97706" },
+  { labelKey: "color.red", value: "#DC2626" },
+  { labelKey: "color.purple", value: "#6D28D9" },
 ];
-const HIGHLIGHT_COLORS = [
-  { label: "无", value: "transparent" },
-  { label: "明黄", value: "#FEF08A" },
-  { label: "浅绿", value: "#BBF7D0" },
-  { label: "浅蓝", value: "#BFDBFE" },
-  { label: "浅粉", value: "#FECACA" },
-  { label: "浅紫", value: "#E9D5FF" },
+const HIGHLIGHT_COLOR_SPECS: ReadonlyArray<{ labelKey: MessageKey; value: string }> = [
+  { labelKey: "color.none", value: "transparent" },
+  { labelKey: "color.yellow", value: "#FEF08A" },
+  { labelKey: "color.lightGreen", value: "#BBF7D0" },
+  { labelKey: "color.lightBlue", value: "#BFDBFE" },
+  { labelKey: "color.lightPink", value: "#FECACA" },
+  { labelKey: "color.lightPurple", value: "#E9D5FF" },
 ];
 const FONT_SIZES = [12, 14, 15, 16, 18, 20, 24, 28, 36];
 const MARK_KEYS = ["bold", "italic", "underline", "strike"] as const;
@@ -71,6 +72,9 @@ const runIdle = (cb: () => void) =>
     : cb();
 
 export function WordEditorWindow({ initialPath, settings, onOpenSettings }: WordEditorWindowProps) {
+  const { t, locale } = useI18n();
+  const textColors = useMemo(() => TEXT_COLOR_SPECS.map((c) => ({ label: t(c.labelKey), value: c.value })), [t]);
+  const highlightColors = useMemo(() => HIGHLIGHT_COLOR_SPECS.map((c) => ({ label: t(c.labelKey), value: c.value })), [t]);
   const editorRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const isComposingRef = useRef(false);
@@ -81,7 +85,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   const statsTimerRef = useRef<number | null>(null);
 
   const [filePath, setFilePath] = useState<string | null>(initialPath ?? null);
-  const [title, setTitle] = useState("未命名文档");
+  const [title, setTitle] = useState(() => t("common.untitledDoc"));
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toast, showToast] = useToast();
@@ -110,7 +114,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   const [slashMenu, setSlashMenu] = useState({ visible: false, x: 0, y: 0, activeIndex: 0 });
   const [pendingAiTask, setPendingAiTask] = useState<PendingAiTask | null>(null);
 
-  useDocWindowTitle(title, filePath, dirty, "未命名文档");
+  useDocWindowTitle(title, filePath, dirty, t("common.untitledDoc"));
 
   useEffect(() => () => {
     if (snapTimerRef.current) window.clearTimeout(snapTimerRef.current);
@@ -136,7 +140,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   }, []);
 
   const hydrateDocument = useCallback((doc: LiteDoc) => {
-    setTitle(doc.title || "未命名文档");
+    setTitle(doc.title || t("common.untitledDoc"));
     const html = liteDocToHtml(doc);
     if (editorRef.current) {
       editorRef.current.innerHTML = html;
@@ -145,7 +149,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
       refreshMetrics();
     }
     setDirty(false);
-  }, [refreshMetrics]);
+  }, [refreshMetrics, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -179,22 +183,22 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
     try {
       let target = forceSaveAs ? null : filePath;
       if (!target) {
-        target = await pickSaveFile("word", title || "未命名文档");
+        target = await pickSaveFile("word", title || t("common.untitledDoc"));
         if (!target) return;
       }
-      await writeDocument(target, domToLiteDoc(el, title || "未命名文档"));
+      await writeDocument(target, domToLiteDoc(el, title || t("common.untitledDoc")));
       setFilePath(target);
       const stem = target.split(/[/\\]/).pop()?.replace(/\.[^.]+$/, "");
       if (stem) setTitle(stem);
       await registerWindowFilePath(target);
       setDirty(false);
-      showToast("已保存");
+      showToast(t("common.saved"));
     } catch (err) {
-      showToast(`保存失败：${err instanceof Error ? err.message : String(err)}`);
+      showToast(t("common.saveFailed", { error: err instanceof Error ? err.message : String(err) }));
     } finally {
       setSaving(false);
     }
-  }, [filePath, title, showToast]);
+  }, [filePath, title, showToast, t]);
 
   const handleOpenOtherFile = useCallback(async () => {
     const browserFile = await openPickedDocument("any");
@@ -335,12 +339,13 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   }, [pushHistory, scheduleAfterEdit]);
 
   const insertTable = useCallback(() => {
+    const h1 = t("word.table.h1"), h2 = t("word.table.h2"), h3 = t("word.table.h3"), c = t("word.table.cell");
     insertHtmlAtCursor(
-      "<table><tbody><tr><td>标题 1</td><td>标题 2</td><td>标题 3</td></tr>" +
-      "<tr><td>内容</td><td>内容</td><td>内容</td></tr><tr><td>内容</td><td>内容</td><td>内容</td></tr></tbody></table><p><br></p>",
+      `<table><tbody><tr><td>${h1}</td><td>${h2}</td><td>${h3}</td></tr>` +
+      `<tr><td>${c}</td><td>${c}</td><td>${c}</td></tr><tr><td>${c}</td><td>${c}</td><td>${c}</td></tr></tbody></table><p><br></p>`,
       true
     );
-  }, [insertHtmlAtCursor]);
+  }, [insertHtmlAtCursor, t]);
 
   const mutateTable = useCallback((op: "addRow" | "addCol" | "delRow" | "delCol" | "delTable") => {
     if (op === "addRow") {
@@ -358,7 +363,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
       if (!table) return;
       Array.from(table.rows).forEach((row, idx) => {
         const td = document.createElement("td");
-        if (idx === 0) td.textContent = "新列"; else td.innerHTML = "<br>";
+        if (idx === 0) td.textContent = t("word.table.newCol"); else td.innerHTML = "<br>";
         row.appendChild(td);
       });
     } else if (op === "delRow") {
@@ -379,7 +384,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
       setInTable(false);
     }
     scheduleAfterEdit();
-  }, [scheduleAfterEdit]);
+  }, [scheduleAfterEdit, t]);
 
   const insertImageFile = useCallback(async (file: File) => {
     const dataUrl = await readImageFileAsDataUrl(file);
@@ -387,7 +392,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
     insertHtmlAtCursor(`<p><img src="${dataUrl}" alt="${file.name.replace(/"/g, "&quot;")}" style="width:520px"></p><p><br></p>`, false);
   }, [insertHtmlAtCursor]);
 
-  const insertChecklistItem = useCallback(() => insertHtmlAtCursor("<p>☐ 待办事项</p>", true), [insertHtmlAtCursor]);
+  const insertChecklistItem = useCallback(() => insertHtmlAtCursor(`<p>☐ ${t("word.todoDefault")}</p>`, true), [insertHtmlAtCursor, t]);
 
   const applyFontSize = useCallback((px: string) => {
     setActiveFontSize(px);
@@ -427,19 +432,19 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
   const slashCommands = useMemo(() => {
     const run = (fn: () => void) => () => { removeTrailingSlash(); fn(); };
     return [
-      { id: "ai", label: "AI 续写 / 生成内容", action: run(() => triggerAiAction("请基于当前文档的上下文，自然地续写下一段内容（直接输出正文）。")) },
-      { id: "h1", label: "一级标题", action: run(() => execCmd("formatBlock", "H1")) },
-      { id: "h2", label: "二级标题", action: run(() => execCmd("formatBlock", "H2")) },
-      { id: "h3", label: "三级标题", action: run(() => execCmd("formatBlock", "H3")) },
-      { id: "ul", label: "无序列表", action: run(() => execCmd("insertUnorderedList")) },
-      { id: "ol", label: "有序列表", action: run(() => execCmd("insertOrderedList")) },
-      { id: "table", label: "插入表格 (3×3)", action: run(insertTable) },
-      { id: "quote", label: "引用块", action: run(() => execCmd("formatBlock", "BLOCKQUOTE")) },
-      { id: "checklist", label: "待办清单", action: run(insertChecklistItem) },
-      { id: "image", label: "插入图片", action: run(() => imageInputRef.current?.click()) },
-      { id: "divider", label: "分割线", action: run(() => insertHtmlAtCursor("<hr><p><br></p>", true)) },
+      { id: "ai", label: t("word.slash.ai"), action: run(() => triggerAiAction(t("qp.word.continue.prompt"))) },
+      { id: "h1", label: t("word.slash.h1"), action: run(() => execCmd("formatBlock", "H1")) },
+      { id: "h2", label: t("word.slash.h2"), action: run(() => execCmd("formatBlock", "H2")) },
+      { id: "h3", label: t("word.slash.h3"), action: run(() => execCmd("formatBlock", "H3")) },
+      { id: "ul", label: t("word.slash.ul"), action: run(() => execCmd("insertUnorderedList")) },
+      { id: "ol", label: t("word.slash.ol"), action: run(() => execCmd("insertOrderedList")) },
+      { id: "table", label: t("word.slash.table"), action: run(insertTable) },
+      { id: "quote", label: t("word.slash.quote"), action: run(() => execCmd("formatBlock", "BLOCKQUOTE")) },
+      { id: "checklist", label: t("word.slash.checklist"), action: run(insertChecklistItem) },
+      { id: "image", label: t("word.slash.image"), action: run(() => imageInputRef.current?.click()) },
+      { id: "divider", label: t("word.slash.divider"), action: run(() => insertHtmlAtCursor("<hr><p><br></p>", true)) },
     ];
-  }, [execCmd, insertChecklistItem, insertHtmlAtCursor, insertTable, triggerAiAction]);
+  }, [execCmd, insertChecklistItem, insertHtmlAtCursor, insertTable, triggerAiAction, t]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -506,8 +511,8 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
         node.textContent = parts.join(replaceQuery);
       }
     }
-    if (count > 0) { pushHistory(editorRef.current.innerHTML); scheduleAfterEdit(); showToast(`已替换 ${count} 处`); }
-    else showToast("未找到匹配文本");
+    if (count > 0) { pushHistory(editorRef.current.innerHTML); scheduleAfterEdit(); showToast(t("word.replacedCount", { count })); }
+    else showToast(t("word.noMatch"));
   };
 
   const getAiContextPrompt = useCallback(() => {
@@ -517,7 +522,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
 
   const executeAiPlan = useCallback((plan: CopilotPlan): string => {
     const root = editorRef.current;
-    if (!root) return "编辑器未就绪";
+    if (!root) return t("word.editorNotReady");
     let changed = 0;
     const notes: string[] = [];
     for (const act of plan.actions) {
@@ -535,32 +540,32 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
             }
           }
         }
-        if (count > 0) { changed += count; notes.push(`修正 ${count} 处`); }
+        if (count > 0) { changed += count; notes.push(t("word.aiFixedCount", { count })); }
       } else if (act.type === "replaceSelection" && act.markdown) {
         insertHtmlAtCursor(markdownFragmentToHtml(act.markdown), true);
-        changed++; notes.push("已替换选区");
+        changed++; notes.push(t("word.aiReplacedSel"));
       } else if (act.type === "insertAtCursor" && act.markdown) {
         const html = markdownFragmentToHtml(act.markdown);
-        if (act.position === "top") { root.insertAdjacentHTML("afterbegin", html); changed++; notes.push("已插入开头"); }
-        else if (act.position === "end") { root.insertAdjacentHTML("beforeend", html); changed++; notes.push("已追加末尾"); }
-        else { insertHtmlAtCursor(html, false); changed++; notes.push("已插入正文"); }
+        if (act.position === "top") { root.insertAdjacentHTML("afterbegin", html); changed++; notes.push(t("word.aiInsertedTop")); }
+        else if (act.position === "end") { root.insertAdjacentHTML("beforeend", html); changed++; notes.push(t("word.aiAppendedEnd")); }
+        else { insertHtmlAtCursor(html, false); changed++; notes.push(t("word.aiInsertedBody")); }
       } else if (act.type === "replaceDocument" && act.markdown) {
         root.innerHTML = markdownFragmentToHtml(act.markdown) || "<p><br></p>";
         if (act.title?.trim()) setTitle(act.title.trim());
-        changed++; notes.push("已重组文档");
+        changed++; notes.push(t("word.aiRebuiltDoc"));
       }
     }
     if (changed > 0) {
       pushHistory(root.innerHTML);
       scheduleAfterEdit();
       refreshMetrics();
-      const msg = notes.join(" · ") || "已执行 AI 方案";
+      const msg = notes.join(" · ") || t("copilot.execDone");
       showToast(msg);
       return msg;
     }
-    showToast("未找到匹配的可修改内容");
-    return "无匹配项";
-  }, [insertHtmlAtCursor, pushHistory, refreshMetrics, scheduleAfterEdit, showToast]);
+    showToast(t("word.aiNoMatch"));
+    return t("word.aiNoMatchShort");
+  }, [insertHtmlAtCursor, pushHistory, refreshMetrics, scheduleAfterEdit, showToast, t]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-canvas text-ink overflow-hidden select-none">
@@ -583,29 +588,29 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
         size="xs"
         preventFocusOnPress
         tooltipPlacement="bottom"
-        aria-label="文档格式工具栏"
+        aria-label={t("word.toolbarAria")}
         className="no-print h-10 px-3 border-b border-line bg-panel/90 flex-nowrap overflow-x-auto shrink-0 w-full"
       >
-        <ToolbarGroup ariaLabel="大纲">
-          <ToolbarButton isIconOnly isActive={showOutline} tooltip="文档大纲" onPress={() => setShowOutline((v) => !v)}>
+        <ToolbarGroup ariaLabel={t("word.outlineGroup")}>
+          <ToolbarButton isIconOnly isActive={showOutline} tooltip={t("word.outlineTip")} onPress={() => setShowOutline((v) => !v)}>
             <ListTree className="w-3.5 h-3.5" />
           </ToolbarButton>
         </ToolbarGroup>
-        <ToolbarGroup ariaLabel="历史记录">
-          <ToolbarButton isIconOnly tooltip="撤销" shortcut={["⌘", "Z"]} onPress={() => stepHistory(-1)}>
+        <ToolbarGroup ariaLabel={t("word.historyGroup")}>
+          <ToolbarButton isIconOnly tooltip={t("word.undo")} shortcut={["⌘", "Z"]} onPress={() => stepHistory(-1)}>
             <Undo2 className="w-3.5 h-3.5" />
           </ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="重做" shortcut={["⌘", "⇧", "Z"]} onPress={() => stepHistory(1)}>
+          <ToolbarButton isIconOnly tooltip={t("word.redo")} shortcut={["⌘", "⇧", "Z"]} onPress={() => stepHistory(1)}>
             <Redo2 className="w-3.5 h-3.5" />
           </ToolbarButton>
         </ToolbarGroup>
 
-        <NativeSelect size="sm" value={activeBlockTag} onChange={(e) => execCmd("formatBlock", e.target.value.toUpperCase())} className="w-[82px] h-7 text-[11.5px] shrink-0" aria-label="段落样式">
-          <option value="p">正文</option><option value="h1">标题 1</option><option value="h2">标题 2</option>
-          <option value="h3">标题 3</option><option value="h4">标题 4</option><option value="blockquote">引用</option><option value="pre">代码块</option>
+        <NativeSelect size="sm" value={activeBlockTag} onChange={(e) => execCmd("formatBlock", e.target.value.toUpperCase())} className="w-[92px] h-7 text-[11.5px] shrink-0" aria-label={t("word.blockStyleAria")}>
+          <option value="p">{t("word.block.p")}</option><option value="h1">{t("word.block.h1")}</option><option value="h2">{t("word.block.h2")}</option>
+          <option value="h3">{t("word.block.h3")}</option><option value="h4">{t("word.block.h4")}</option><option value="blockquote">{t("word.block.quote")}</option><option value="pre">{t("word.block.code")}</option>
         </NativeSelect>
 
-        <NativeSelect size="sm" value={activeFontSize} onChange={(e) => applyFontSize(e.target.value)} className="w-[64px] h-7 text-[11.5px] shrink-0" aria-label="字号">
+        <NativeSelect size="sm" value={activeFontSize} onChange={(e) => applyFontSize(e.target.value)} className="w-[64px] h-7 text-[11.5px] shrink-0" aria-label={t("word.fontSizeAria")}>
           {FONT_SIZES.map((sz) => <option key={sz} value={String(sz)}>{sz}px</option>)}
         </NativeSelect>
 
@@ -613,23 +618,23 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
           size="xs"
           selectionMode="multiple"
           preventFocusOnPress
-          aria-label="文字样式"
+          aria-label={t("word.textStyleAria")}
           selectedKeys={new Set(MARK_KEYS.filter((k) => activeMarks[k]))}
           onSelectionChange={(keys) => MARK_KEYS.forEach((k) => { if (keys.has(k) !== activeMarks[k]) execCmd(MARK_CMD[k]); })}
         >
-          <ToggleButton id="bold" isIconOnly aria-label="粗体" tooltip="粗体" shortcut={["⌘", "B"]} tooltipPlacement="bottom"><Bold className="w-3.5 h-3.5" /></ToggleButton>
-          <ToggleButton id="italic" isIconOnly aria-label="斜体" tooltip="斜体" shortcut={["⌘", "I"]} tooltipPlacement="bottom"><Italic className="w-3.5 h-3.5" /></ToggleButton>
-          <ToggleButton id="underline" isIconOnly aria-label="下划线" tooltip="下划线" shortcut={["⌘", "U"]} tooltipPlacement="bottom"><Underline className="w-3.5 h-3.5" /></ToggleButton>
-          <ToggleButton id="strike" isIconOnly aria-label="删除线" tooltip="删除线" tooltipPlacement="bottom"><Strikethrough className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="bold" isIconOnly aria-label={t("word.bold")} tooltip={t("word.bold")} shortcut={["⌘", "B"]} tooltipPlacement="bottom"><Bold className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="italic" isIconOnly aria-label={t("word.italic")} tooltip={t("word.italic")} shortcut={["⌘", "I"]} tooltipPlacement="bottom"><Italic className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="underline" isIconOnly aria-label={t("word.underline")} tooltip={t("word.underline")} shortcut={["⌘", "U"]} tooltipPlacement="bottom"><Underline className="w-3.5 h-3.5" /></ToggleButton>
+          <ToggleButton id="strike" isIconOnly aria-label={t("word.strike")} tooltip={t("word.strike")} tooltipPlacement="bottom"><Strikethrough className="w-3.5 h-3.5" /></ToggleButton>
         </ToggleButtonGroup>
 
-        <ToolbarGroup ariaLabel="颜色与清除">
-          <ToolbarButton isIconOnly tooltip="行内代码" onPress={() => { const s = window.getSelection()?.toString(); if (s) insertHtmlAtCursor(`<code>${s}</code>`, true); }}>
+        <ToolbarGroup ariaLabel={t("word.colorGroup")}>
+          <ToolbarButton isIconOnly tooltip={t("word.inlineCode")} onPress={() => { const s = window.getSelection()?.toString(); if (s) insertHtmlAtCursor(`<code>${s}</code>`, true); }}>
             <Code className="w-3.5 h-3.5" />
           </ToolbarButton>
-          <ColorSwatchPopover ariaLabel="文字颜色" icon={<Palette className="w-3.5 h-3.5" />} colors={TEXT_COLORS} onPick={(v) => execCmd("foreColor", v || "inherit")} />
-          <ColorSwatchPopover ariaLabel="荧光高亮" icon={<Highlighter className="w-3.5 h-3.5" />} colors={HIGHLIGHT_COLORS} onPick={(v) => execCmd("hiliteColor", v || "transparent")} fallbackColor="#ffffff" />
-          <ToolbarButton isIconOnly tooltip="清除格式" onPress={() => execCmd("removeFormat")}>
+          <ColorSwatchPopover ariaLabel={t("word.textColor")} icon={<Palette className="w-3.5 h-3.5" />} colors={textColors} onPick={(v) => execCmd("foreColor", v || "inherit")} />
+          <ColorSwatchPopover ariaLabel={t("word.highlight")} icon={<Highlighter className="w-3.5 h-3.5" />} colors={highlightColors} onPick={(v) => execCmd("hiliteColor", v || "transparent")} fallbackColor="#ffffff" />
+          <ToolbarButton isIconOnly tooltip={t("word.clearFormat")} onPress={() => execCmd("removeFormat")}>
             <RemoveFormatting className="w-3.5 h-3.5" />
           </ToolbarButton>
         </ToolbarGroup>
@@ -640,37 +645,37 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
           preventFocusOnPress
           tooltipPlacement="bottom"
           layoutId="wordAlignSeg"
-          ariaLabel="对齐方式"
+          ariaLabel={t("word.alignAria")}
           value={activeAlign}
           onChange={(a) => { execCmd(ALIGN_CMD[a]); setActiveAlign(a); }}
           options={[
-            { id: "left", ariaLabel: "左对齐", icon: <AlignLeft className="w-3.5 h-3.5" /> },
-            { id: "center", ariaLabel: "居中对齐", icon: <AlignCenter className="w-3.5 h-3.5" /> },
-            { id: "right", ariaLabel: "右对齐", icon: <AlignRight className="w-3.5 h-3.5" /> },
-            { id: "full", ariaLabel: "两端对齐", icon: <AlignJustify className="w-3.5 h-3.5" /> },
+            { id: "left", ariaLabel: t("word.alignLeft"), icon: <AlignLeft className="w-3.5 h-3.5" /> },
+            { id: "center", ariaLabel: t("word.alignCenter"), icon: <AlignCenter className="w-3.5 h-3.5" /> },
+            { id: "right", ariaLabel: t("word.alignRight"), icon: <AlignRight className="w-3.5 h-3.5" /> },
+            { id: "full", ariaLabel: t("word.alignFull"), icon: <AlignJustify className="w-3.5 h-3.5" /> },
           ]}
         />
 
-        <ToolbarGroup ariaLabel="段落与插入">
-          <ToolbarButton isIconOnly tooltip="无序列表" onPress={() => execCmd("insertUnorderedList")}><List className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="有序列表" onPress={() => execCmd("insertOrderedList")}><ListOrdered className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="待办清单" onPress={insertChecklistItem}><CheckSquare className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="引用块" onPress={() => execCmd("formatBlock", "BLOCKQUOTE")}><Quote className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="插入 3×3 表格" onPress={insertTable}><Table2 className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="插入图片（也支持直接粘贴截图）" onPress={() => imageInputRef.current?.click()}><ImagePlus className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="插入分割线" onPress={() => insertHtmlAtCursor("<hr><p><br></p>", true)}><Minus className="w-3.5 h-3.5" /></ToolbarButton>
-          <ToolbarButton isIconOnly tooltip="插入超链接" onPress={() => { const url = window.prompt("输入链接地址 (https://...)"); if (url) execCmd("createLink", url); }}>
+        <ToolbarGroup ariaLabel={t("word.insertGroup")}>
+          <ToolbarButton isIconOnly tooltip={t("word.ul")} onPress={() => execCmd("insertUnorderedList")}><List className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.ol")} onPress={() => execCmd("insertOrderedList")}><ListOrdered className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.checklist")} onPress={insertChecklistItem}><CheckSquare className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.quote")} onPress={() => execCmd("formatBlock", "BLOCKQUOTE")}><Quote className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.insertTable")} onPress={insertTable}><Table2 className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.insertImage")} onPress={() => imageInputRef.current?.click()}><ImagePlus className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.divider")} onPress={() => insertHtmlAtCursor("<hr><p><br></p>", true)}><Minus className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarButton isIconOnly tooltip={t("word.link")} onPress={() => { const url = window.prompt(t("word.linkPrompt")); if (url) execCmd("createLink", url); }}>
             <Link2 className="w-3.5 h-3.5" />
           </ToolbarButton>
         </ToolbarGroup>
 
         {inTable && (
-          <ToolbarGroup ariaLabel="表格行列操作">
-            <ToolbarButton tooltip="插入一行" onPress={() => mutateTable("addRow")}>+行</ToolbarButton>
-            <ToolbarButton tooltip="插入一列" onPress={() => mutateTable("addCol")}>+列</ToolbarButton>
-            <ToolbarButton tooltip="删除当前行" onPress={() => mutateTable("delRow")}>-行</ToolbarButton>
-            <ToolbarButton tooltip="删除当前列" onPress={() => mutateTable("delCol")}>-列</ToolbarButton>
-            <ToolbarButton isIconOnly tooltip="删除表格" onPress={() => mutateTable("delTable")}><Trash2 className="w-3.5 h-3.5" /></ToolbarButton>
+          <ToolbarGroup ariaLabel={t("word.tableGroup")}>
+            <ToolbarButton tooltip={t("word.addRowTip")} onPress={() => mutateTable("addRow")}>{t("word.addRowBtn")}</ToolbarButton>
+            <ToolbarButton tooltip={t("word.addColTip")} onPress={() => mutateTable("addCol")}>{t("word.addColBtn")}</ToolbarButton>
+            <ToolbarButton tooltip={t("word.delRowTip")} onPress={() => mutateTable("delRow")}>{t("word.delRowBtn")}</ToolbarButton>
+            <ToolbarButton tooltip={t("word.delColTip")} onPress={() => mutateTable("delCol")}>{t("word.delColBtn")}</ToolbarButton>
+            <ToolbarButton isIconOnly tooltip={t("word.delTableTip")} onPress={() => mutateTable("delTable")}><Trash2 className="w-3.5 h-3.5" /></ToolbarButton>
           </ToolbarGroup>
         )}
 
@@ -679,35 +684,35 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
         <Popover
           placement="bottom end"
           offset={6}
-          ariaLabel="排版与页眉设置"
-          dialogClassName="p-2.5 w-[200px]"
-          trigger={<ToolbarButton ariaLabel="排版与页眉"><span className="text-[11px]">行距</span></ToolbarButton>}
+          ariaLabel={t("word.layoutPopover")}
+          dialogClassName="p-2.5 w-[212px]"
+          trigger={<ToolbarButton ariaLabel={t("word.layoutPopover")}><span className="text-[11px]">{t("word.spacingBtn")}</span></ToolbarButton>}
         >
           {() => (
             <div className="space-y-2.5 text-[11.5px]">
               <div className="space-y-1">
-                <div className="text-mason-muted text-[11px]">正文行距</div>
+                <div className="text-mason-muted text-[11px]">{t("word.lineHeightLabel")}</div>
                 <SegmentedControl<"1.45" | "1.78" | "2.15">
                   size="xs"
                   fullWidth
                   value={lineHeight}
                   onChange={setLineHeight}
-                  ariaLabel="行距"
-                  options={[{ id: "1.45", label: "紧凑" }, { id: "1.78", label: "标准" }, { id: "2.15", label: "宽松" }]}
+                  ariaLabel={t("word.lineHeightLabel")}
+                  options={[{ id: "1.45", label: t("word.lh.compact") }, { id: "1.78", label: t("word.lh.normal") }, { id: "2.15", label: t("word.lh.relaxed") }]}
                 />
               </div>
               <div onClick={() => setShowPrintHeader((v) => !v)} className="flex items-center justify-between gap-2 pt-1.5 border-t border-mason-divider cursor-pointer">
-                <span className="text-mason-ink">打印显示页眉页脚</span>
+                <span className="text-mason-ink">{t("word.printHeader")}</span>
                 <span onClick={(e) => e.stopPropagation()}>
-                  <Checkbox aria-label="打印显示页眉页脚" isSelected={showPrintHeader} onChange={setShowPrintHeader} classNames={{ box: "size-3.5" }} />
+                  <Checkbox aria-label={t("word.printHeader")} isSelected={showPrintHeader} onChange={setShowPrintHeader} classNames={{ box: "size-3.5" }} />
                 </span>
               </div>
             </div>
           )}
         </Popover>
 
-        <ToolbarGroup ariaLabel="查找">
-          <ToolbarButton isIconOnly isActive={showFind} tooltip="查找与替换" shortcut={["⌘", "F"]} onPress={() => setShowFind((v) => !v)}>
+        <ToolbarGroup ariaLabel={t("word.findGroup")}>
+          <ToolbarButton isIconOnly isActive={showFind} tooltip={t("word.findTip")} shortcut={["⌘", "F"]} onPress={() => setShowFind((v) => !v)}>
             <Search className="w-3.5 h-3.5" />
           </ToolbarButton>
         </ToolbarGroup>
@@ -715,10 +720,10 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
         <SegmentedControl<"a4" | "fluid">
           size="xs"
           layoutId="wordPageModeSeg"
-          ariaLabel="页面视图模式"
+          ariaLabel={t("word.pageModeAria")}
           value={pageMode}
           onChange={setPageMode}
-          options={[{ id: "a4", label: "A4" }, { id: "fluid", label: "宽屏", icon: <Maximize2 className="w-3 h-3" /> }]}
+          options={[{ id: "a4", label: "A4" }, { id: "fluid", label: t("word.fluidView"), icon: <Maximize2 className="w-3 h-3" /> }]}
         />
       </Toolbar>
 
@@ -730,10 +735,10 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
             className="no-print px-4 py-2 border-b border-line bg-panel flex items-center gap-2 text-[12px] shrink-0"
           >
             <Search className="w-3.5 h-3.5 text-ink-muted" />
-            <Input size="sm" value={findQuery} onChange={(e) => setFindQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setShowFind(false); }} placeholder="查找内容…" className="w-48 h-7 text-[12px]" autoFocus />
-            <Input size="sm" value={replaceQuery} onChange={(e) => setReplaceQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setShowFind(false); }} placeholder="替换为…" className="w-48 h-7 text-[12px]" />
-            <Button size="sm" variant="secondary" onPress={handleReplaceAll} className="h-7 text-[12px]">全部替换</Button>
-            <button type="button" aria-label="关闭查找" onClick={() => setShowFind(false)} className="lite-icon-btn w-7 h-7 ml-auto"><X className="w-3.5 h-3.5" /></button>
+            <Input size="sm" value={findQuery} onChange={(e) => setFindQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setShowFind(false); }} placeholder={t("word.findPlaceholder")} className="w-48 h-7 text-[12px]" autoFocus />
+            <Input size="sm" value={replaceQuery} onChange={(e) => setReplaceQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setShowFind(false); }} placeholder={t("word.replacePlaceholder")} className="w-48 h-7 text-[12px]" />
+            <Button size="sm" variant="secondary" onPress={handleReplaceAll} className="h-7 text-[12px]">{t("word.replaceAll")}</Button>
+            <button type="button" aria-label={t("word.closeFind")} onClick={() => setShowFind(false)} className="lite-icon-btn w-7 h-7 ml-auto"><X className="w-3.5 h-3.5" /></button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -746,9 +751,9 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
               transition={{ type: "spring", visualDuration: 0.24, bounce: 0 }}
               className="no-print lite-glass-panel absolute left-0 top-0 bottom-0 w-[236px] border-r border-line shadow-xl p-3 overflow-y-auto z-20"
             >
-              <div className="text-[12px] font-medium text-ink-muted mb-2 px-1">大纲</div>
+              <div className="text-[12px] font-medium text-ink-muted mb-2 px-1">{t("word.outlineTitle")}</div>
               {outline.length === 0 ? (
-                <p className="text-[12px] text-ink-muted px-1">无标题</p>
+                <p className="text-[12px] text-ink-muted px-1">{t("word.noHeadings")}</p>
               ) : (
                 <ul className="space-y-0.5">
                   {outline.map((item) => (
@@ -782,7 +787,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
           />
           {loadError && (
             <div className="max-w-[794px] mx-auto mb-4 px-4 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[12px] text-red-500">
-              读取文件时出现提示：{loadError}
+              {t("word.loadNotice", { error: loadError })}
             </div>
           )}
 
@@ -852,7 +857,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
             )}
             {showPrintHeader && (
               <div className="pt-4 mt-8 border-t border-line/60 flex items-center justify-between text-[11px] text-ink-muted">
-                <span>{new Date().toLocaleDateString("zh-CN")}</span><span>{stats.words} 字</span>
+                <span>{new Date().toLocaleDateString(locale)}</span><span>{t("word.wordsCount", { count: stats.words })}</span>
               </div>
             )}
           </div>
@@ -863,7 +868,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
           onClose={() => setShowAi(false)}
           mode="word"
           config={settings.ai}
-          contextBadge={selectionBar.text ? `已选中 ${selectionBar.text.length} 字` : `全文 ${stats.words} 字`}
+          contextBadge={selectionBar.text ? t("word.selectedChars", { count: selectionBar.text.length }) : t("word.fullWords", { count: stats.words })}
           getContextPrompt={getAiContextPrompt}
           onOpenSettings={onOpenSettings}
           pendingTask={pendingAiTask}
@@ -884,15 +889,15 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
               onMouseDown={(e) => e.preventDefault()}
               className="no-print lite-glass-panel fixed z-50 flex items-center gap-0.5 px-1.5 py-1 rounded-xl border border-line shadow-xl"
             >
-              <button type="button" onClick={() => execCmd("bold")} className="lite-icon-btn w-7 h-7" title="粗体"><Bold className="w-3.5 h-3.5" /></button>
-              <button type="button" onClick={() => execCmd("italic")} className="lite-icon-btn w-7 h-7" title="斜体"><Italic className="w-3.5 h-3.5" /></button>
-              <button type="button" onClick={() => execCmd("hiliteColor", "#FEF08A")} className="lite-icon-btn w-7 h-7" title="黄色高亮"><Highlighter className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => execCmd("bold")} className="lite-icon-btn w-7 h-7" title={t("word.bold")}><Bold className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => execCmd("italic")} className="lite-icon-btn w-7 h-7" title={t("word.italic")}><Italic className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => execCmd("hiliteColor", "#FEF08A")} className="lite-icon-btn w-7 h-7" title={t("word.yellowHighlight")}><Highlighter className="w-3.5 h-3.5" /></button>
               <div className="w-px h-4 bg-line mx-1" />
-              <button type="button" onClick={() => triggerAiAction(`请深度润色以下选中文本，提升清晰度与专业表达，并通过 replaceSelection 动作返回改写后的正文：\n\n${selectionBar.text}`)} className="px-2 h-7 rounded-lg text-[11px] font-medium text-ai bg-ai/10 hover:bg-ai/18 flex items-center gap-1 cursor-pointer">
-                <Sparkles className="w-3 h-3" />润色
+              <button type="button" onClick={() => triggerAiAction(`${t("qp.word.polish.prompt")}\n\n${selectionBar.text}`)} className="px-2 h-7 rounded-lg text-[11px] font-medium text-ai bg-ai/10 hover:bg-ai/18 flex items-center gap-1 cursor-pointer">
+                <Sparkles className="w-3 h-3" />{t("word.sel.polish")}
               </button>
-              <button type="button" onClick={() => triggerAiAction(`请将以下选中文本精简提炼为更紧凑的表达，并通过 replaceSelection 动作返回结果：\n\n${selectionBar.text}`)} className="px-2 h-7 rounded-lg text-[11px] text-ink hover:bg-canvas cursor-pointer">精简</button>
-              <button type="button" onClick={() => triggerAiAction(`请将以下选中文本翻译为自然流畅的英文（如原为英文则译为中文），并通过 replaceSelection 动作返回译文：\n\n${selectionBar.text}`)} className="px-2 h-7 rounded-lg text-[11px] text-ink hover:bg-canvas cursor-pointer">翻译</button>
+              <button type="button" onClick={() => triggerAiAction(`${t("qp.word.concise.prompt")}\n\n${selectionBar.text}`)} className="px-2 h-7 rounded-lg text-[11px] text-ink hover:bg-canvas cursor-pointer">{t("word.sel.shorten")}</button>
+              <button type="button" onClick={() => triggerAiAction(`${t("qp.word.translate.prompt")}\n\n${selectionBar.text}`)} className="px-2 h-7 rounded-lg text-[11px] text-ink hover:bg-canvas cursor-pointer">{t("word.sel.translate")}</button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -911,7 +916,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
                   {pct}%
                 </button>
               ))}
-              <button type="button" onClick={() => { selectedImg.el.remove(); scheduleAfterEdit(); setSelectedImg(null); }} className="px-1.5 h-6 rounded-md hover:bg-red-500/15 text-mason-rose cursor-pointer" title="删除图片">
+              <button type="button" onClick={() => { selectedImg.el.remove(); scheduleAfterEdit(); setSelectedImg(null); }} className="px-1.5 h-6 rounded-md hover:bg-red-500/15 text-mason-rose cursor-pointer" title={t("word.deleteImage")}>
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </motion.div>
@@ -945,7 +950,7 @@ export function WordEditorWindow({ initialPath, settings, onOpenSettings }: Word
       </div>
 
       <footer className="no-print h-7 px-3.5 border-t border-line bg-panel text-[11px] text-ink-muted flex items-center justify-between shrink-0 tabular-nums">
-        <span>{stats.words} 字</span>
+        <span>{t("word.wordsCount", { count: stats.words })}</span>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setZoom((z) => Math.max(75, z - 10))} className="hover:text-ink px-1 cursor-pointer">−</button>
           <button type="button" onClick={() => setZoom(100)} className="w-10 text-center hover:text-ink cursor-pointer">{zoom}%</button>

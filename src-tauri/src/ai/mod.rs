@@ -133,7 +133,7 @@ fn resolve_endpoint(raw: &str, suffix: &str, allow_openai_seg: bool, strip_exist
         }
     }
     if !s.starts_with("http://") && !s.starts_with("https://") {
-        return Err("接口地址需以 http:// 或 https:// 开头".into());
+        return Err("Endpoint URL must start with http:// or https://".into());
     }
     let lower = s.to_ascii_lowercase();
     if lower.ends_with(suffix) { return Ok(s); }
@@ -253,24 +253,24 @@ async fn probe_custom_local(client: &reqwest::Client, base_url: &str) -> Vec<Dis
 
 pub async fn fetch_remote_models(registry: &AiStreamRegistry, base_url: &str, api_key: &str) -> Result<Vec<String>, String> {
     let key = api_key.trim();
-    if key.is_empty() { return Err("请先填写 API Key".into()); }
+    if key.is_empty() { return Err("Please enter an API Key".into()); }
     let url = resolve_endpoint(base_url, "/models", true, true)?;
     let mut req = registry.client.get(&url).timeout(Duration::from_secs(10));
     req = if is_anthropic_url(base_url) { req.header("x-api-key", key).header("anthropic-version", "2023-06-01") }
           else { req.header("Authorization", format!("Bearer {key}")) };
-    let resp = req.send().await.map_err(|e| format!("拉取模型失败: {e}"))?;
+    let resp = req.send().await.map_err(|e| format!("Failed to fetch models: {e}"))?;
     if !resp.status().is_success() {
         let st = resp.status();
         return Err(format!("HTTP {st}: {}", truncate_err(&resp.text().await.unwrap_or_default())));
     }
-    let json = resp.json::<serde_json::Value>().await.map_err(|e| format!("解析模型列表失败: {e}"))?;
+    let json = resp.json::<serde_json::Value>().await.map_err(|e| format!("Failed to parse model list: {e}"))?;
     let mut seen = HashSet::new();
     let mut ids: Vec<String> = json.get("data").and_then(|v| v.as_array()).into_iter().flatten()
         .filter_map(|item| item.get("id").and_then(|v| v.as_str()).map(str::trim))
         .filter(|id| is_likely_chat_model(id) && seen.insert((*id).to_string()))
         .map(str::to_string).collect();
     ids.sort_by_key(|a| a.to_ascii_lowercase());
-    if ids.is_empty() { Err("该接口未返回模型列表，请手动填写模型名".into()) } else { Ok(ids) }
+    if ids.is_empty() { Err("Endpoint returned no models; please enter a model name manually".into()) } else { Ok(ids) }
 }
 
 pub async fn probe_local_agents() -> Vec<DiscoveredLocalAgent> { probe_installed_agents().await }
@@ -302,9 +302,9 @@ async fn resolve_local_server_target(probe_client: &reqwest::Client, config: &Ai
         snap.models.iter().find(|m| m.base_url.trim_end_matches('/').to_ascii_lowercase() == norm).or_else(|| snap.models.first())
     } else { snap.models.first() };
     let Some(m) = pick else {
-        return Err("未检测到运行中的 Ollama / LM Studio 模型，请启动本地服务或切换至「本地 Agent / 自定义 API」".into());
+        return Err("No running Ollama or LM Studio models detected; start a local server or switch to Local Agent / Custom API".into());
     };
-    let label = match m.engine.as_str() { "lmStudio" => "LM Studio", "ollama" => "Ollama", _ => "本地服务" };
+    let label = match m.engine.as_str() { "lmStudio" => "LM Studio", "ollama" => "Ollama", _ => "Local Server" };
     Ok((m.base_url.clone(), m.model_id.clone(), label.into()))
 }
 
@@ -323,7 +323,7 @@ async fn execute_unified_stream<F: FnMut(&str) + Send>(
                 &config.local_agent_kind, &config.local_agent_custom_binary_path, &config.local_agent_custom_command,
                 &config.local_agent_model, &sys.join("\n\n"), &conv.join("\n\n"), |d| on_delta(d),
             ).await?;
-            let model_name = reported.or_else(|| (!config.local_agent_model.trim().is_empty()).then(|| config.local_agent_model.trim().into())).unwrap_or_else(|| "默认模型".into());
+            let model_name = reported.or_else(|| (!config.local_agent_model.trim().is_empty()).then(|| config.local_agent_model.trim().into())).unwrap_or_else(|| "Default Model".into());
             Ok((agent_display_name(&config.local_agent_kind).into(), model_name))
         }
         "auto" | "localServer" => {
@@ -333,9 +333,9 @@ async fn execute_unified_stream<F: FnMut(&str) + Send>(
         }
         _ => {
             let (base, model, key) = (config.custom_api_base_url.trim(), config.custom_api_model.trim(), config.custom_api_key.trim());
-            if base.is_empty() { return Err("请先填写 Base URL".into()); }
-            if model.is_empty() { return Err("请先选择或填写模型名称".into()); }
-            if key.is_empty() { return Err("请先填写 API Key".into()); }
+            if base.is_empty() { return Err("Please enter a Base URL".into()); }
+            if model.is_empty() { return Err("Please select or enter a model name".into()); }
+            if key.is_empty() { return Err("Please enter an API Key".into()); }
             if is_anthropic_url(base) { stream_claude(client, base, model, key, config.temperature, messages, &mut on_delta).await?; }
             else if is_native_gemini_url(base) { stream_gemini(client, base, model, key, config.temperature, messages, &mut on_delta).await?; }
             else { stream_openai_compat(client, base, model, Some(key), config.temperature, messages, &mut on_delta).await?; }
@@ -349,7 +349,7 @@ pub async fn run_diagnostic(registry: &AiStreamRegistry, window: WebviewWindow, 
     let (mut first_token_secs, mut accumulated) = (None, String::new());
     let msgs = [
         ChatMessage { role: "system".into(), content: "Reply in Chinese with one concise sentence confirming connection.".into() },
-        ChatMessage { role: "user".into(), content: "请用一句话回复：已连接就绪。".into() },
+        ChatMessage { role: "user".into(), content: "Reply in one short sentence: Connected and ready.".into() },
     ];
     let (provider_label, model_name) = execute_unified_stream(&registry.client, &registry.probe_client, config, &msgs, |delta| {
         if first_token_secs.is_none() && !delta.trim().is_empty() { first_token_secs = Some(started.elapsed().as_secs_f64()); }
@@ -371,7 +371,7 @@ async fn read_sse_stream<E: Fn(&serde_json::Value) -> Option<&str>, F: FnMut(&st
     }
     let (mut stream, mut buf) = (resp.bytes_stream(), String::new());
     while let Some(chunk) = stream.next().await {
-        buf.push_str(&String::from_utf8_lossy(&chunk.map_err(|e| format!("流式读取中断: {e}"))?));
+        buf.push_str(&String::from_utf8_lossy(&chunk.map_err(|e| format!("Stream read interrupted: {e}"))?));
         while let Some(pos) = buf.find('\n') {
             let line = buf[..pos].trim().to_string();
             buf.drain(..=pos);
@@ -390,7 +390,7 @@ async fn stream_openai_compat<F: FnMut(&str)>(client: &reqwest::Client, base: &s
     let mut req = client.post(&url).header("Content-Type", "application/json").header("Accept", "text/event-stream")
         .json(&serde_json::json!({ "model": model, "messages": messages, "temperature": temperature, "stream": true }));
     if let Some(k) = api_key.filter(|s| !s.is_empty()) { req = req.header("Authorization", format!("Bearer {k}")); }
-    let resp = req.send().await.map_err(|e| format!("无法连接接口: {e}"))?;
+    let resp = req.send().await.map_err(|e| format!("Failed to connect to endpoint: {e}"))?;
     read_sse_stream(resp, |j| j.pointer("/choices/0/delta/content").and_then(|v| v.as_str()), on_delta).await
 }
 
@@ -404,7 +404,7 @@ async fn stream_claude<F: FnMut(&str)>(client: &reqwest::Client, base: &str, mod
     let mut body = serde_json::json!({ "model": model, "max_tokens": 4096, "temperature": temperature, "stream": true, "messages": non_sys });
     if !sys.is_empty() { body["system"] = serde_json::Value::String(sys.join("\n\n")); }
     let resp = client.post(&url).header("Content-Type", "application/json").header("x-api-key", api_key).header("anthropic-version", "2023-06-01")
-        .json(&body).send().await.map_err(|e| format!("请求 Claude 失败: {e}"))?;
+        .json(&body).send().await.map_err(|e| format!("Claude request failed: {e}"))?;
     read_sse_stream(resp, |j| (j.get("type").and_then(|v| v.as_str()) == Some("content_block_delta")).then(|| j.pointer("/delta/text").and_then(|v| v.as_str())).flatten(), on_delta).await
 }
 
@@ -417,6 +417,6 @@ async fn stream_gemini<F: FnMut(&str)>(client: &reqwest::Client, base: &str, mod
     }
     let mut body = serde_json::json!({ "contents": contents, "generationConfig": { "temperature": temperature } });
     if !sys.is_empty() { body["systemInstruction"] = serde_json::json!({ "parts": [{ "text": sys.join("\n\n") }] }); }
-    let resp = client.post(&url).header("Content-Type", "application/json").json(&body).send().await.map_err(|e| format!("请求 Gemini 失败: {e}"))?;
+    let resp = client.post(&url).header("Content-Type", "application/json").json(&body).send().await.map_err(|e| format!("Gemini request failed: {e}"))?;
     read_sse_stream(resp, |j| j.pointer("/candidates/0/content/parts/0/text").and_then(|v| v.as_str()), on_delta).await
 }

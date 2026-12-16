@@ -5,12 +5,14 @@ import { Surface } from "@mason-ui/react/surface";
 import { SegmentedControl } from "@mason-ui/react/navigation";
 import { masonSpringSheet } from "@mason-ui/react/motion";
 import { BarChart3, Download, LineChart, PieChart, X } from "lucide-react";
+import { useI18n } from "@/i18n";
 
 export interface ChartSeriesData { title: string; initialKind?: "bar" | "line" | "pie"; labels: string[]; series: Array<{ name: string; values: number[] }>; }
 const COLORS = ["#059669", "#2563EB", "#D97706", "#7C3AED", "#DC2626", "#0891B2"];
 const shortNum = (v: number) => Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : Number.isInteger(v) ? String(v) : v.toFixed(1);
 
 export function QuickChartModal({ data, isDark, onClose }: { data: ChartSeriesData; isDark: boolean; onClose: () => void }) {
+  const { t } = useI18n();
   const [kind, setKind] = useState<"bar" | "line" | "pie">(data.initialKind ?? "bar");
   const svgRef = useRef<SVGSVGElement>(null);
   const W = 640, H = 340, pL = 56, pR = 24, pT = 24, pB = 46, plotW = W - pL - pR, plotH = H - pT - pB;
@@ -62,15 +64,15 @@ export function QuickChartModal({ data, isDark, onClose }: { data: ChartSeriesDa
       <motion.div initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={masonSpringSheet} onClick={(e) => e.stopPropagation()} className="w-full max-w-[700px]">
         <Surface variant="plate" radius="lg" padding="md" className="space-y-3.5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
-            <div className="text-[14px] font-semibold text-mason-ink truncate">{data.title || "数据图表预览"}</div>
+            <div className="text-[14px] font-semibold text-mason-ink truncate">{data.title || t("chart.defaultTitle")}</div>
             <div className="flex items-center gap-2 shrink-0">
-              <SegmentedControl<"bar" | "line" | "pie"> size="xs" value={kind} onChange={setKind} ariaLabel="图表类型" options={[
-                { id: "bar", label: "柱状图", icon: <BarChart3 className="w-3.5 h-3.5" /> },
-                { id: "line", label: "折线图", icon: <LineChart className="w-3.5 h-3.5" /> },
-                { id: "pie", label: "饼图", icon: <PieChart className="w-3.5 h-3.5" /> },
+              <SegmentedControl<"bar" | "line" | "pie"> size="xs" value={kind} onChange={setKind} ariaLabel={t("chart.typeAria")} options={[
+                { id: "bar", label: t("chart.bar"), icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                { id: "line", label: t("chart.line"), icon: <LineChart className="w-3.5 h-3.5" /> },
+                { id: "pie", label: t("chart.pie"), icon: <PieChart className="w-3.5 h-3.5" /> },
               ]} />
-              <Button size="sm" variant="secondary" onPress={exportPng} className="h-7 px-2.5 text-[11.5px] gap-1"><Download className="w-3.5 h-3.5" />导出 PNG</Button>
-              <IconButton label="关闭" variant="ghost" size="sm" onPress={onClose} className="w-7 h-7"><X className="w-4 h-4" /></IconButton>
+              <Button size="sm" variant="secondary" onPress={exportPng} className="h-7 px-2.5 text-[11.5px] gap-1"><Download className="w-3.5 h-3.5" />{t("chart.exportPng")}</Button>
+              <IconButton label={t("common.close")} variant="ghost" size="sm" onPress={onClose} className="w-7 h-7"><X className="w-4 h-4" /></IconButton>
             </div>
           </div>
 

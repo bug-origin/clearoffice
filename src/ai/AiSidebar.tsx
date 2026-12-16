@@ -11,6 +11,7 @@ import type { AiChatMessage, AiConfig } from "@/types/ai";
 import type { LiteSlide } from "@/types/slides";
 import { parseAiSlidesOutput } from "@/editors/slides/slideAi";
 import { streamAiChat } from "@/bridge/tauri";
+import { useI18n } from "@/i18n";
 import {
   buildSystemPrompt, computeTextDiff, describeAction, getQuickPrompts, parseCopilotResponse,
   type CopilotMode, type CopilotPlan,
@@ -52,6 +53,7 @@ function extractTable(t: string): string[][] | null {
 
 export function AiSidebar(props: AiSidebarProps) {
   const { isOpen, onClose, mode, config, contextBadge, getContextPrompt, onOpenSettings, pendingTask, onClearPendingTask } = props;
+  const { lang, t } = useI18n();
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -63,7 +65,7 @@ export function AiSidebar(props: AiSidebarProps) {
   const flushRafRef = useRef(0);
   const selectionSnapshotRef = useRef<Record<string, string>>({});
 
-  const quickPrompts = useMemo(() => getQuickPrompts(mode, Boolean(props.hasSelection)), [mode, props.hasSelection]);
+  const quickPrompts = useMemo(() => getQuickPrompts(mode, Boolean(props.hasSelection), lang), [mode, props.hasSelection, lang]);
   const scrollBottom = () => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; };
 
   const runPrompt = (userText: string) => {
@@ -95,7 +97,7 @@ export function AiSidebar(props: AiSidebarProps) {
 
     cancelRef.current = streamAiChat(
       config,
-      [{ role: "system", content: buildSystemPrompt(mode, getContextPrompt()) }, ...nextHistory.slice(-8).map(({ role, content }) => ({ role, content }))],
+      [{ role: "system", content: buildSystemPrompt(mode, getContextPrompt(), lang) }, ...nextHistory.slice(-8).map(({ role, content }) => ({ role, content }))],
       {
         onDelta: (chunk) => { pendingDeltaRef.current += chunk; if (!flushRafRef.current) flushRafRef.current = requestAnimationFrame(flush); },
         onDone: finish,
@@ -127,13 +129,13 @@ export function AiSidebar(props: AiSidebarProps) {
           <div className="h-10 px-3 border-b border-mason-divider flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-mason-ink shrink-0" />
-              <span className="text-[12px] font-semibold text-mason-ink">AI 副驾驶</span>
+              <span className="text-[12px] font-semibold text-mason-ink">{t("copilot.title")}</span>
               <Badge tone="neutral" mono className="truncate max-w-[132px]">{contextBadge}</Badge>
             </div>
             <div className="flex items-center gap-0.5">
-              {messages.length > 0 && <IconButton label="清空对话" variant="ghost" size="sm" onPress={() => { setMessages([]); setAppliedIds({}); }} className="w-7 h-7"><Trash2 className="w-3.5 h-3.5" /></IconButton>}
-              <IconButton label="AI 引擎设置" variant="ghost" size="sm" onPress={onOpenSettings} className="w-7 h-7"><Settings2 className="w-3.5 h-3.5" /></IconButton>
-              <IconButton label="关闭 AI" variant="ghost" size="sm" onPress={onClose} className="w-7 h-7"><X className="w-3.5 h-3.5" /></IconButton>
+              {messages.length > 0 && <IconButton label={t("copilot.clearChat")} variant="ghost" size="sm" onPress={() => { setMessages([]); setAppliedIds({}); }} className="w-7 h-7"><Trash2 className="w-3.5 h-3.5" /></IconButton>}
+              <IconButton label={t("copilot.settings")} variant="ghost" size="sm" onPress={onOpenSettings} className="w-7 h-7"><Settings2 className="w-3.5 h-3.5" /></IconButton>
+              <IconButton label={t("copilot.close")} variant="ghost" size="sm" onPress={onClose} className="w-7 h-7"><X className="w-3.5 h-3.5" /></IconButton>
             </div>
           </div>
 
@@ -141,7 +143,7 @@ export function AiSidebar(props: AiSidebarProps) {
             {messages.length === 0 ? (
               <div className="space-y-2.5 pt-0.5">
                 <div className="text-[11px] text-mason-muted px-0.5">
-                  {mode === "word" && props.hasSelection ? "针对选中文本的快捷操作" : "一键智能执行（所有改动均支持 ⌘Z 撤销）"}
+                  {mode === "word" && props.hasSelection ? t("copilot.selectionHint") : t("copilot.defaultHint")}
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {quickPrompts.map((q) => (
@@ -180,13 +182,13 @@ export function AiSidebar(props: AiSidebarProps) {
                   <div key={msg.id} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
                     {(shownText || isThisStreaming) && (
                       <div className={`max-w-[95%] rounded-mason-md px-3 py-2 text-[12.5px] leading-relaxed whitespace-pre-wrap break-words ${msg.role === "user" ? "mason-extruded-primary text-mason-cta-ink" : "mason-carved text-mason-ink"}`}>
-                        {shownText || (isThisStreaming ? "思考中…" : "")}
+                        {shownText || (isThisStreaming ? t("copilot.thinking") : "")}
                       </div>
                     )}
 
                     {isThisStreaming && parsed?.hasIncompleteBlock && (
                       <div className="mt-1.5 px-2.5 py-1.5 rounded-mason-sm border border-mason-border bg-mason-panel text-[11px] text-mason-muted inline-flex items-center gap-1.5 animate-pulse">
-                        <Wand2 className="w-3 h-3" />正在构建可执行方案…
+                        <Wand2 className="w-3 h-3" />{t("copilot.buildingPlan")}
                       </div>
                     )}
 
@@ -195,16 +197,16 @@ export function AiSidebar(props: AiSidebarProps) {
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11.5px] font-semibold text-mason-ink inline-flex items-center gap-1 truncate">
                             <Wand2 className="w-3.5 h-3.5 text-mason-blue shrink-0" />
-                            <span className="truncate">{plan.summary || "可执行操作方案"}</span>
+                            <span className="truncate">{plan.summary || t("copilot.planTitle")}</span>
                           </span>
-                          <Badge tone="neutral" mono>{plan.actions.length} 步</Badge>
+                          <Badge tone="neutral" mono>{t("copilot.stepsCount", { count: plan.actions.length })}</Badge>
                         </div>
 
                         <ul className="space-y-1 text-[11px] text-mason-body">
                           {plan.actions.map((act, idx) => (
                             <li key={idx} className="flex items-start gap-1.5">
                               <span className="font-mason-mono text-mason-muted shrink-0">{idx + 1}.</span>
-                              <span className="break-words">{describeAction(act)}</span>
+                              <span className="break-words">{describeAction(act, lang)}</span>
                             </li>
                           ))}
                         </ul>
@@ -224,7 +226,7 @@ export function AiSidebar(props: AiSidebarProps) {
 
                         {mode === "word" && snapSel && replaceSelAction && replaceSelAction.type === "replaceSelection" && (
                           <div className="max-h-[120px] overflow-y-auto rounded-mason-xs mason-carved p-2 text-[11px] leading-relaxed">
-                            <div className="text-[10px] text-mason-muted mb-1">修改对比预览</div>
+                            <div className="text-[10px] text-mason-muted mb-1">{t("copilot.diffPreview")}</div>
                             {computeTextDiff(snapSel, replaceSelAction.markdown).map((sp, i) => (
                               <span
                                 key={i}
@@ -243,17 +245,17 @@ export function AiSidebar(props: AiSidebarProps) {
                         )}
 
                         <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <span className="text-[10.5px] text-mason-muted">{appliedNote ? appliedNote : "支持 ⌘Z 一键撤销"}</span>
+                          <span className="text-[10.5px] text-mason-muted">{appliedNote ? appliedNote : t("copilot.undoHint")}</span>
                           <Button
                             size="sm"
                             variant={appliedNote ? "secondary" : "primary"}
                             onPress={() => {
                               const note = props.onExecutePlan?.(plan);
-                              setAppliedIds((prev) => ({ ...prev, [msg.id]: note || "已执行" }));
+                              setAppliedIds((prev) => ({ ...prev, [msg.id]: note || t("copilot.applied") }));
                             }}
                             className="h-7 px-2.5 text-[11.5px] gap-1 shrink-0"
                           >
-                            {appliedNote ? <><Check className="w-3.5 h-3.5 text-sheet" />再次应用</> : <><Play className="w-3 h-3 fill-current" />一键执行</>}
+                            {appliedNote ? <><Check className="w-3.5 h-3.5 text-sheet" />{t("copilot.applyAgain")}</> : <><Play className="w-3 h-3 fill-current" />{t("copilot.applyNow")}</>}
                           </Button>
                         </div>
                       </div>
@@ -262,15 +264,15 @@ export function AiSidebar(props: AiSidebarProps) {
                     {isAsstReady && (
                       <div className="flex flex-wrap items-center gap-1 mt-1.5">
                         <button type="button" onClick={() => { navigator.clipboard?.writeText(shownText || msg.content); setCopiedId(msg.id); setTimeout(() => setCopiedId(null), 1200); }} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-ink-muted hover:text-ink hover:bg-canvas cursor-pointer">
-                          {copiedId === msg.id ? <Check className="w-3 h-3 text-sheet" /> : <Copy className="w-3 h-3" />}复制
+                          {copiedId === msg.id ? <Check className="w-3 h-3 text-sheet" /> : <Copy className="w-3 h-3" />}{t("common.copy")}
                         </button>
-                        {!plan && mode === "word" && props.onInsertMarkdown && <button type="button" onClick={() => props.onInsertMarkdown!(shownText)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-word bg-word/10 hover:bg-word/15 font-medium cursor-pointer"><ArrowDownToLine className="w-3 h-3" />插入</button>}
-                        {!plan && mode === "word" && props.hasSelection && props.onReplaceSelection && <button type="button" onClick={() => props.onReplaceSelection!(shownText)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-ai bg-ai/10 hover:bg-ai/15 font-medium cursor-pointer"><Replace className="w-3 h-3" />替换</button>}
-                        {!plan && mode === "sheet" && formula && props.onApplyFormula && <button type="button" onClick={() => props.onApplyFormula!(formula)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-sheet bg-sheet/10 hover:bg-sheet/15 font-medium cursor-pointer"><Calculator className="w-3 h-3" />填入公式</button>}
-                        {!plan && mode === "sheet" && table && props.onApplyTableData && <button type="button" onClick={() => props.onApplyTableData!(table)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-sheet bg-sheet/10 hover:bg-sheet/15 font-medium cursor-pointer"><Table2 className="w-3 h-3" />写入表格</button>}
-                        {!plan && mode === "slides" && slides && props.onReplaceDeckSlides && <button type="button" onClick={() => props.onReplaceDeckSlides!(slides)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-slides bg-slides/12 hover:bg-slides/20 font-medium cursor-pointer"><Layers className="w-3 h-3" />应用整套（{slides.length} 页）</button>}
-                        {!plan && mode === "slides" && slides && props.onAppendSlides && <button type="button" onClick={() => props.onAppendSlides!(slides)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-ink-muted hover:text-ink bg-canvas cursor-pointer"><Plus className="w-3 h-3" />追加新页</button>}
-                        {!plan && mode === "slides" && !slides && props.onApplySlideNotes && <button type="button" onClick={() => props.onApplySlideNotes!(shownText)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-slides bg-slides/12 hover:bg-slides/20 font-medium cursor-pointer"><StickyNote className="w-3 h-3" />写入演讲稿</button>}
+                        {!plan && mode === "word" && props.onInsertMarkdown && <button type="button" onClick={() => props.onInsertMarkdown!(shownText)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-word bg-word/10 hover:bg-word/15 font-medium cursor-pointer"><ArrowDownToLine className="w-3 h-3" />{t("copilot.insert")}</button>}
+                        {!plan && mode === "word" && props.hasSelection && props.onReplaceSelection && <button type="button" onClick={() => props.onReplaceSelection!(shownText)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-ai bg-ai/10 hover:bg-ai/15 font-medium cursor-pointer"><Replace className="w-3 h-3" />{t("copilot.replace")}</button>}
+                        {!plan && mode === "sheet" && formula && props.onApplyFormula && <button type="button" onClick={() => props.onApplyFormula!(formula)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-sheet bg-sheet/10 hover:bg-sheet/15 font-medium cursor-pointer"><Calculator className="w-3 h-3" />{t("copilot.applyFormula")}</button>}
+                        {!plan && mode === "sheet" && table && props.onApplyTableData && <button type="button" onClick={() => props.onApplyTableData!(table)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-sheet bg-sheet/10 hover:bg-sheet/15 font-medium cursor-pointer"><Table2 className="w-3 h-3" />{t("copilot.writeTable")}</button>}
+                        {!plan && mode === "slides" && slides && props.onReplaceDeckSlides && <button type="button" onClick={() => props.onReplaceDeckSlides!(slides)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-slides bg-slides/12 hover:bg-slides/20 font-medium cursor-pointer"><Layers className="w-3 h-3" />{t("copilot.applyDeck", { count: slides.length })}</button>}
+                        {!plan && mode === "slides" && slides && props.onAppendSlides && <button type="button" onClick={() => props.onAppendSlides!(slides)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-ink-muted hover:text-ink bg-canvas cursor-pointer"><Plus className="w-3 h-3" />{t("copilot.appendSlides")}</button>}
+                        {!plan && mode === "slides" && !slides && props.onApplySlideNotes && <button type="button" onClick={() => props.onApplySlideNotes!(shownText)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-slides bg-slides/12 hover:bg-slides/20 font-medium cursor-pointer"><StickyNote className="w-3 h-3" />{t("copilot.writeNotes")}</button>}
                       </div>
                     )}
                   </div>
@@ -286,7 +288,7 @@ export function AiSidebar(props: AiSidebarProps) {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); runPrompt(input); } }}
-                placeholder={mode === "sheet" ? "让 AI 写公式、建汇总表、查错或出图…" : mode === "slides" ? "让 AI 生成/优化页面、换配色或写演讲稿…" : "让 AI 纠错、改写、提炼摘要或建表…"}
+                placeholder={mode === "sheet" ? t("copilot.ph.sheet") : mode === "slides" ? t("copilot.ph.slides") : t("copilot.ph.word")}
                 className="flex-1 bg-transparent resize-none text-[13px] text-mason-ink placeholder:text-mason-placeholder focus:outline-none leading-snug"
               />
               {streaming ? (

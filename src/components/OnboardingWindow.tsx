@@ -8,8 +8,9 @@ import { Badge } from "@mason-ui/react/feedback";
 import { masonSpringSheet } from "@mason-ui/react/motion";
 import { ArrowRight, Check, CheckCircle2, Cpu, FolderCheck, FolderInput, Globe, Sparkles, Terminal } from "lucide-react";
 import type { AppSettings, SystemSetupStatus } from "@/types/app";
-import { LOCAL_AGENTS, type AiConfig, type DiscoveredLocalAgent, type LocalServerProbeSnapshot } from "@/types/ai";
-import { finishOnboardingWindow, getSystemSetupStatus, installToApplications, probeLocalAgents, probeLocalServers, revealInApplications, setDefaultFileHandlers } from "@/bridge/tauri";
+import { getLocalAgentDisplayName, type AiConfig, type DiscoveredLocalAgent, type LocalServerProbeSnapshot } from "@/types/ai";
+import { finishOnboardingWindow, getSystemSetupStatus, installToApplications, probeLocalAgents, probeLocalServers, revealInApplications, setDefaultFileHandlers, setWindowTitle } from "@/bridge/tauri";
+import { useI18n, type MessageKey } from "@/i18n";
 import { ClearOfficeLogo } from "./ClearOfficeLogo";
 import { FILE_ASSOC_META } from "./EditorChrome";
 
@@ -18,13 +19,14 @@ interface OnboardingWindowProps {
   onUpdateSettings: (next: AppSettings) => Promise<void> | void;
 }
 
-const STEP_COPY = [
-  { title: "安装到应用程序", desc: "将 5MB 的 ClearOffice 固定到系统「应用程序」，随时聚焦启动与文件关联" },
-  { title: "替换系统默认打开方式", desc: "在访达双击文档直接以独立窗口秒开，随时可在设置中调整" },
-  { title: "接入顺手的 AI 引擎", desc: "支持免 Key 复用本机 CLI Agent、本地 Ollama 或自带云端 API" },
-] as const;
+const STEP_COPY: ReadonlyArray<{ titleKey: MessageKey; descKey: MessageKey }> = [
+  { titleKey: "onboarding.step1.title", descKey: "onboarding.step1.desc" },
+  { titleKey: "onboarding.step2.title", descKey: "onboarding.step2.desc" },
+  { titleKey: "onboarding.step3.title", descKey: "onboarding.step3.desc" },
+];
 
 export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindowProps) {
+  const { lang, t } = useI18n();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const [sysStatus, setSysStatus] = useState<SystemSetupStatus | null>(null);
@@ -35,6 +37,10 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
   const [agents, setAgents] = useState<DiscoveredLocalAgent[]>([]);
   const [localServers, setLocalServers] = useState<LocalServerProbeSnapshot>({ ollamaOnline: false, lmStudioOnline: false, models: [] });
   const [aiPickedLabel, setAiPickedLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    setWindowTitle(t("onboarding.windowTitle"));
+  }, [t]);
 
   useEffect(() => {
     getSystemSetupStatus().then((st) => {
@@ -87,16 +93,21 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
   const stepDone = (step === 0 && isInstalled) || (step === 1 && allSelectedBound) || (step === 2 && Boolean(aiPickedLabel));
 
   const renderExtCard = (item: (typeof FILE_ASSOC_META)[number], compact: boolean) => {
-    const { ext, title, tint, icon: Icon } = item;
+    const { ext, titleKey, tint, icon: Icon } = item;
+    const label = t(titleKey);
     const h = sysStatus?.handlers.find((x) => x.ext === ext);
     const isBound = Boolean(h?.isDefault);
     const checked = selectedExts.includes(ext);
-    const statusText = isBound ? (compact ? "ClearOffice" : "默认：ClearOffice") : h?.currentAppName ? (compact ? h.currentAppName : `当前：${h.currentAppName}`) : title;
+    const statusText = isBound
+      ? (compact ? "ClearOffice" : t("onboarding.defaultShort"))
+      : h?.currentAppName
+      ? (compact ? h.currentAppName : t("onboarding.currentShort", { name: h.currentAppName }))
+      : label;
     const control = isBound ? (
       <CheckCircle2 className="w-3.5 h-3.5 text-mason-emerald shrink-0" />
     ) : (
       <span onClick={(e) => e.stopPropagation()}>
-        <Checkbox aria-label={`选择 .${ext}`} isSelected={checked} onChange={() => toggleExt(ext)} classNames={{ box: "size-3.5" }} />
+        <Checkbox aria-label={t("onboarding.selectExt", { ext })} isSelected={checked} onChange={() => toggleExt(ext)} classNames={{ box: "size-3.5" }} />
       </span>
     );
     return (
@@ -142,14 +153,14 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
       <div data-tauri-drag-region className="h-[46px] px-7 flex items-center justify-center shrink-0">
         <StepDots
           steps={[
-            { id: "install", ariaLabel: "步骤 1：安装到应用程序" },
-            { id: "defaults", ariaLabel: "步骤 2：替换系统默认打开方式" },
-            { id: "ai", ariaLabel: "步骤 3：接入 AI 引擎" },
+            { id: "install", ariaLabel: t("onboarding.step1.aria") },
+            { id: "defaults", ariaLabel: t("onboarding.step2.aria") },
+            { id: "ai", ariaLabel: t("onboarding.step3.aria") },
           ]}
           value={step}
           onStepChange={goTo}
           size="sm"
-          ariaLabel="初始化引导步骤"
+          ariaLabel={t("onboarding.stepsAria")}
         />
       </div>
 
@@ -192,11 +203,11 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
                 <div className="relative z-10 flex items-center gap-2.5">
                   {isInstalled ? (
                     <>
-                      <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />}>已安装至 /Applications</Badge>
-                      <Button variant="ghost" size="sm" onPress={revealInApplications} className="h-7 px-2 text-[11px]">访达查看</Button>
+                      <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />}>{t("onboarding.installedBadge")}</Badge>
+                      <Button variant="ghost" size="sm" onPress={revealInApplications} className="h-7 px-2 text-[11px]">{t("onboarding.viewFinder")}</Button>
                     </>
                   ) : (
-                    <Button variant="primary" size="sm" isPending={installing} onPress={() => runAction(installToApplications, setInstalling)}>一键安装到应用程序</Button>
+                    <Button variant="primary" size="sm" isPending={installing} onPress={() => runAction(installToApplications, setInstalling)}>{t("onboarding.installNow")}</Button>
                   )}
                 </div>
               </Surface>
@@ -210,10 +221,10 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
                 </div>
                 <div className="flex items-center justify-center pt-1">
                   {allSelectedBound ? (
-                    <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />}>所选格式已全部设为默认</Badge>
+                    <Badge tone="emerald" icon={<CheckCircle2 className="w-3 h-3" />}>{t("onboarding.allBoundBadge")}</Badge>
                   ) : (
                     <Button variant="primary" size="sm" isPending={binding} isDisabled={selectedExts.length === 0} onPress={() => runAction(() => setDefaultFileHandlers(selectedExts), setBinding)}>
-                      设为系统默认（{selectedExts.length} 项）
+                      {t("onboarding.setDefaultsCount", { count: selectedExts.length })}
                     </Button>
                   )}
                 </div>
@@ -226,32 +237,32 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
                   {agents.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => pickAi({ ...settings.ai, mode: "localAgent", localAgentKind: agents[0].kind }, LOCAL_AGENTS.find((m) => m.kind === agents[0].kind)?.name ?? agents[0].kind)}
+                      onClick={() => pickAi({ ...settings.ai, mode: "localAgent", localAgentKind: agents[0].kind }, getLocalAgentDisplayName(agents[0].kind, lang))}
                       className={`w-full p-2.5 rounded-mason-md text-left flex items-center justify-between gap-2 cursor-pointer transition-all ${settings.ai.mode === "localAgent" ? "mason-carved border border-mason-emerald-border" : "mason-extruded"}`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-8 h-8 rounded-mason-sm mason-carved text-mason-lavender flex items-center justify-center shrink-0"><Terminal className="w-4 h-4" /></div>
                         <div className="min-w-0">
-                          <div className="text-[12.5px] font-semibold text-mason-ink truncate">复用本机 Agent（免填 API Key）</div>
+                          <div className="text-[12.5px] font-semibold text-mason-ink truncate">{t("onboarding.reuseAgent")}</div>
                           <div className="text-[10.5px] text-mason-muted font-mason-mono truncate">
-                            已发现：{agents.slice(0, 3).map((a) => LOCAL_AGENTS.find((m) => m.kind === a.kind)?.name).join(" · ")}
+                            {t("onboarding.detectedAgents", { list: agents.slice(0, 3).map((a) => getLocalAgentDisplayName(a.kind, lang)).join(" · ") })}
                           </div>
                         </div>
                       </div>
-                      {settings.ai.mode === "localAgent" ? <CheckCircle2 className="w-4 h-4 text-mason-emerald shrink-0" /> : <Badge tone="stone">启用</Badge>}
+                      {settings.ai.mode === "localAgent" ? <CheckCircle2 className="w-4 h-4 text-mason-emerald shrink-0" /> : <Badge tone="stone">{t("onboarding.enable")}</Badge>}
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={() => pickAi({ ...settings.ai, mode: "auto" }, localServers.models[0]?.modelId ?? "自动本地")}
+                    onClick={() => pickAi({ ...settings.ai, mode: "auto" }, localServers.models[0]?.modelId ?? t("ai.mode.auto"))}
                     className={`w-full p-2.5 rounded-mason-md text-left flex items-center justify-between gap-2 cursor-pointer transition-all ${settings.ai.mode === "auto" ? "mason-carved border border-mason-emerald-border" : "mason-extruded"}`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-mason-sm mason-carved text-mason-emerald flex items-center justify-center shrink-0"><Cpu className="w-4 h-4" /></div>
                       <div className="min-w-0">
-                        <div className="text-[12.5px] font-semibold text-mason-ink">自动本地模型（Ollama / LM Studio）</div>
+                        <div className="text-[12.5px] font-semibold text-mason-ink">{t("onboarding.autoLocalTitle")}</div>
                         <div className="text-[10.5px] text-mason-muted font-mason-mono truncate">
-                          {localServers.models.length > 0 ? `已发现 ${localServers.models.length} 个本地模型` : "本地启动服务后自动识别"}
+                          {localServers.models.length > 0 ? t("onboarding.foundLocalModels", { count: localServers.models.length }) : t("onboarding.autoLocalHint")}
                         </div>
                       </div>
                     </div>
@@ -261,7 +272,7 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-mason-sm mason-carved text-mason-blue flex items-center justify-center shrink-0"><Globe className="w-4 h-4" /></div>
                       <div className="min-w-0">
-                        <div className="text-[12.5px] font-semibold text-mason-ink">自定义云端 API</div>
+                        <div className="text-[12.5px] font-semibold text-mason-ink">{t("onboarding.customApiTitle")}</div>
                         <div className="text-[10.5px] text-mason-muted truncate">DeepSeek · OpenAI · Claude · Gemini · OpenRouter</div>
                       </div>
                     </div>
@@ -269,14 +280,14 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
                   </button>
                 </div>
                 {aiPickedLabel && (
-                  <div className="flex justify-center"><Badge tone="emerald" icon={<Sparkles className="w-3 h-3" />}>已切换至 {aiPickedLabel}</Badge></div>
+                  <div className="flex justify-center"><Badge tone="emerald" icon={<Sparkles className="w-3 h-3" />}>{t("onboarding.switchedTo", { label: aiPickedLabel })}</Badge></div>
                 )}
               </Surface>
             )}
 
             <div data-tauri-drag-region className="text-center space-y-1.5 px-2 pb-1">
-              <h2 className="text-[19px] font-bold tracking-tight text-mason-ink pointer-events-none">{STEP_COPY[step].title}</h2>
-              <p className="text-[12.5px] text-mason-muted leading-relaxed pointer-events-none">{STEP_COPY[step].desc}</p>
+              <h2 className="text-[19px] font-bold tracking-tight text-mason-ink pointer-events-none">{t(STEP_COPY[step].titleKey)}</h2>
+              <p className="text-[12.5px] text-mason-muted leading-relaxed pointer-events-none">{t(STEP_COPY[step].descKey)}</p>
             </div>
 
             {actionError && <p className="text-[11px] text-mason-amber text-center truncate max-w-full">{actionError}</p>}
@@ -286,15 +297,15 @@ export function OnboardingWindow({ settings, onUpdateSettings }: OnboardingWindo
 
       <div className="px-7 pb-6 pt-2 flex items-center justify-between shrink-0">
         <Button variant="ghost" size="sm" onPress={() => (step === 0 ? handleFinish(false) : goTo(step - 1))}>
-          {step === 0 ? "跳过引导" : "上一步"}
+          {step === 0 ? t("onboarding.skip") : t("onboarding.back")}
         </Button>
         {step < 2 ? (
           <Button variant="primary" size="sm" onPress={() => goTo(step + 1)} className="px-4">
-            {stepDone ? "下一步" : "继续"}
+            {stepDone ? t("onboarding.next") : t("onboarding.continue")}
             <ArrowRight className="w-3.5 h-3.5" />
           </Button>
         ) : (
-          <Button variant="primary" size="sm" onPress={() => handleFinish(false)} className="px-5">开始使用</Button>
+          <Button variant="primary" size="sm" onPress={() => handleFinish(false)} className="px-5">{t("onboarding.getStarted")}</Button>
         )}
       </div>
     </div>

@@ -19,15 +19,18 @@ describe("updater helpers", () => {
   it("formats release dates and strips markdown heading markers", () => {
     expect(formatReleaseDate("2026-12-16T08:05:00Z")).toBe("2026-12-16");
     expect(formatReleaseDate("not-a-date")).toBeUndefined();
-    expect(summarizeReleaseNotes("## ClearOffice v0.2.0\n\n- 支持应用内更新\n- 支持 Apple 公证")).toBe(
-      "ClearOffice v0.2.0\n- 支持应用内更新\n- 支持 Apple 公证",
+    expect(summarizeReleaseNotes("## ClearOffice v0.2.0\n\n- In-app updates\n- Apple notarization")).toBe(
+      "ClearOffice v0.2.0\n- In-app updates\n- Apple notarization",
     );
   });
 
-  it("maps raw updater failures to user-friendly messages", () => {
-    expect(formatUpdaterError(new Error("signature verification failed"))).toContain("签名校验失败");
-    expect(formatUpdaterError(new Error("request timed out"))).toContain("超时");
-    expect(formatUpdaterError(new Error("status 404 Not Found"))).toContain("latest.json");
-    expect(formatUpdaterError(new Error("permission denied on /Applications"))).toContain("不可写");
+  it("maps raw updater failures to user-friendly messages in English and Chinese", () => {
+    expect(formatUpdaterError(new Error("signature verification failed"), "en")).toContain("Signature verification failed");
+    expect(formatUpdaterError(new Error("request timed out"), "en")).toContain("Timed out");
+    expect(formatUpdaterError(new Error("status 404 Not Found"), "en")).toContain("latest.json");
+    expect(formatUpdaterError(new Error("permission denied on /Applications"), "en")).toContain("read-only");
+    expect(formatUpdaterError(new Error("signature verification failed"), "zh")).not.toBe(
+      formatUpdaterError(new Error("signature verification failed"), "en")
+    );
   });
 });
