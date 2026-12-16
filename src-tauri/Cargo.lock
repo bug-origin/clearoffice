@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "clearoffice"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "futures-util",
  "quick-xml 0.37.5",
